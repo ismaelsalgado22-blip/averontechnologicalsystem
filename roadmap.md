@@ -1,12 +1,16 @@
 # Roadmap
 
 ## Evolução profissional solicitada
+- [x] Validar integração de agendamento sem cadastro ao painel: criar, consultar e excluir pela interface.
+- [x] Corrigir próximos atendimentos, mês local, garantias futuras e tratamento de erro no painel.
+- [x] Executar quatro testes de regras do painel e verificar computador/celular.
 - [ ] Auditar módulos, autenticação, permissões, documentos e integrações.
 - [ ] Corrigir falhas de segurança e integridade confirmadas sem apagar dados.
 - [ ] Central de notificações com histórico, leitura, preferências individuais e sons por evento.
 - [ ] Atualizações entre telas, indicadores reais e filtros por período.
 - [ ] Validar formulários, navegação, desempenho e principais fluxos em computador e celular.
-- [ ] Notificações push: configurar serviço externo e validar permissões e entrega.
+- [ ] Notificações push: depende de serviço externo configurado e permissões do navegador.
+- [ ] Análise aprofundada de segurança: depende do término da verificação iniciada.
 - [ ] Entregar relatório objetivo de resultados e limitações verificadas.
 
 ## Concluído

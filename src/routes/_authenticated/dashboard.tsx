@@ -25,6 +25,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, StatusPill } from "@/components/page-header";
 import { WO_STATUS, brl, dateBR, dateTimeBR, daysUntil, today } from "@/lib/format";
+import { localMonthStart, upcomingAppointments } from "@/lib/dashboard-data";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -33,6 +35,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { name: "description", content: "Visão geral dos atendimentos, orçamentos, garantias e faturamento." },
       { property: "og:title", content: "Dashboard | Averon" },
       { property: "og:description", content: "Indicadores operacionais e financeiros da Averon." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -65,12 +69,11 @@ function Kpi({
 }
 
 function Dashboard() {
-  const { data } = useQuery({
+  const { data, error, isPending, refetch } = useQuery({
     queryKey: ["dashboard"],
+    refetchInterval: 60000,
     queryFn: async () => {
-      const start = new Date();
-      start.setDate(1);
-      const monthStart = start.toISOString().slice(0, 10);
+      const monthStart = localMonthStart(new Date());
       const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
       const [
@@ -86,6 +89,7 @@ function Dashboard() {
         lowStock,
         ordersForChart,
         statusRows,
+        guests,
       ] = await Promise.all([
         supabase.from("clients").select("id", { count: "exact", head: true }),
         supabase
@@ -102,12 +106,14 @@ function Dashboard() {
         supabase
           .from("warranties")
           .select("id, number, end_date, client_id, clients(name)")
+          .gte("end_date", today())
           .lte("end_date", in30)
           .order("end_date"),
         supabase
           .from("appointments")
           .select("id, title, scheduled_at, technician_name, status, clients(name)")
           .gte("scheduled_at", new Date().toISOString())
+          .in("status", ["agendado", "confirmado"])
           .order("scheduled_at")
           .limit(6),
         supabase
@@ -118,7 +124,16 @@ function Dashboard() {
         supabase.from("products").select("id, name, stock, min_stock, unit"),
         supabase.from("work_orders").select("service_date, total").gte("service_date", monthStart),
         supabase.from("work_orders").select("status"),
+        supabase.from("guest_appointments")
+          .select("id, title, scheduled_at, technician_name, status, contact_name")
+          .gte("scheduled_at", new Date().toISOString())
+          .in("status", ["agendado", "confirmado"])
+          .order("scheduled_at").limit(6),
       ]);
+
+      for (const result of [clients, openOrders, pendingBudgets, monthPaid, pendingPay, overdue, warranties, appointments, recentOrders, lowStock, ordersForChart, statusRows, guests]) {
+        if (result.error) throw result.error;
+      }
 
       const sum = (rows: { amount?: number; total?: number }[] | null, key: "amount" | "total") =>
         (rows ?? []).reduce((a, r) => a + Number((r as any)[key] ?? 0), 0);
@@ -141,7 +156,7 @@ function Dashboard() {
         receivable: sum(pendingPay.data as any, "amount"),
         overdue: sum(overdue.data as any, "amount"),
         warranties: warranties.data ?? [],
-        appointments: appointments.data ?? [],
+        appointments: upcomingAppointments(appointments.data ?? [], guests.data ?? [], new Date()),
         recentOrders: recentOrders.data ?? [],
         lowStock: (lowStock.data ?? []).filter((p: any) => Number(p.stock) <= Number(p.min_stock)),
         statusChart: [...byStatus.entries()].map(([k, v]) => ({
@@ -152,6 +167,9 @@ function Dashboard() {
       };
     },
   });
+
+  if (error) return <div role="alert" className="space-y-3"><h1 className="text-xl font-semibold">Não foi possível carregar os indicadores</h1><p className="text-muted-foreground">Seus registros continuam salvos. Tente novamente.</p><Button onClick={() => void refetch()}>Tentar novamente</Button></div>;
+  if (isPending) return <p role="status" className="text-muted-foreground">Carregando indicadores…</p>;
 
   const colors = ["#3f9fe0", "#4cc38a", "#e2b23c", "#e0574f", "#7aa7d8", "#9b8cd8", "#59b8b0"];
 
@@ -290,7 +308,7 @@ function Dashboard() {
               {(data?.appointments ?? []).map((a: any) => (
                 <div key={a.id} className="flex items-center justify-between gap-3 text-sm">
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold">{a.clients?.name ?? a.title}</span>
+                    <span className="block truncate font-semibold">{a.clients?.name ?? a.contact_name ?? a.title}</span>
                     <span className="block text-xs text-muted-foreground">
                       {dateTimeBR(a.scheduled_at)} • {a.technician_name ?? "sem técnico"}
                     </span>
