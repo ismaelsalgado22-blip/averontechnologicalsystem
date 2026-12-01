@@ -26,6 +26,7 @@ export type Database = {
           owner_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           client_id?: string | null
@@ -77,6 +78,7 @@ export type Database = {
           updated_at: string
           work_order_id: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           client_id: string
@@ -151,6 +153,7 @@ export type Database = {
           total: number
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           budget_id: string
           created_at?: string
@@ -224,6 +227,7 @@ export type Database = {
           updated_at: string
           valid_until: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -310,6 +314,7 @@ export type Database = {
           whatsapp: string | null
           zip_code: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -382,6 +387,7 @@ export type Database = {
           warranty_terms: string | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           bank_details?: string | null
@@ -433,6 +439,7 @@ export type Database = {
           prefix: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           last_value?: number
           owner_id: string
@@ -459,6 +466,7 @@ export type Database = {
           title: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -521,6 +529,7 @@ export type Database = {
           updated_at: string
           voltage: string | null
         }
+        ComputedFields: never
         Insert: {
           asset_tag?: string | null
           brand?: string | null
@@ -594,6 +603,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           cep?: string | null
@@ -644,6 +654,7 @@ export type Database = {
           reason: string | null
           work_order_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -678,17 +689,18 @@ export type Database = {
       }
       notification_preferences: {
         Row: {
-          settings: Json
+          settings: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
         Update: {
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -708,6 +720,7 @@ export type Database = {
           read_at: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           created_at?: string
@@ -754,6 +767,7 @@ export type Database = {
           updated_at: string
           work_order_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           budget_id?: string | null
@@ -828,6 +842,7 @@ export type Database = {
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           code?: string | null
@@ -870,6 +885,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -904,6 +920,7 @@ export type Database = {
           owner_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category?: string
@@ -944,6 +961,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active_until?: string | null
           created_at?: string
@@ -1007,6 +1025,7 @@ export type Database = {
           voltage: string | null
           work_order_id: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           compressor?: string | null
@@ -1114,6 +1133,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1149,6 +1169,7 @@ export type Database = {
           updated_at: string
           work_order_id: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           conditions?: string | null
@@ -1226,6 +1247,7 @@ export type Database = {
           unit_price: number
           work_order_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description: string
@@ -1302,6 +1324,7 @@ export type Database = {
           total: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           budget_id?: string | null
           client_id: string
@@ -1417,7 +1440,10 @@ export type Database = {
         Returns: boolean
       }
       next_doc_number: { Args: { p_prefix: string }; Returns: string }
-      refresh_due_notifications: { Args: never; Returns: undefined }
+      refresh_due_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       save_budget: { Args: { items: Json; payload: Json }; Returns: string }
       save_work_order: {
         Args: { items: Json; order_id?: string; payload: Json }
@@ -1427,7 +1453,10 @@ export type Database = {
         Args: { items: Json; order_id: string; payload: Json }
         Returns: string
       }
-      subscription_is_active: { Args: never; Returns: boolean }
+      subscription_is_active: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       validate_warranty: {
         Args: { certificate_number: string }
         Returns: {
