@@ -135,10 +135,13 @@ function ReportsPage() {
   });
 
   const buildPdf = async (report: any) => {
-    const { data: client } = await supabase.from("clients").select("*").eq("id", report.client_id).maybeSingle();
-    const eq = report.equipment_id
-      ? (await supabase.from("equipment").select("*").eq("id", report.equipment_id).maybeSingle()).data
+    const { data: client, error: clientError } = await supabase.from("clients").select("*").eq("id", report.client_id).single();
+    if (clientError) throw clientError;
+    const equipmentResult = report.equipment_id
+      ? await supabase.from("equipment").select("*").eq("id", report.equipment_id).single()
       : null;
+    if (equipmentResult?.error) throw equipmentResult.error;
+    const eq = equipmentResult?.data ?? null;
     return await reportPdf({ logo: await companyLogo(company), company: company ?? FALLBACK_COMPANY, report, client, equipment: eq });
   };
 

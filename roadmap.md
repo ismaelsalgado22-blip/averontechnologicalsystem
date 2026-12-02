@@ -1,5 +1,13 @@
 # Roadmap
 
+## Prioridades do documento de configurações
+- [ ] Configurações persistentes e campos personalizados: iniciar em Clientes e Laudos, depois expandir aos demais módulos.
+- [ ] Corrigir laudo PDF: documento e endereço completos, apenas conteúdo preenchido e paginação.
+- [ ] Categorias persistentes de Serviços com edição, ativação e ordenação.
+- [ ] Permissões de equipe e por ação: aguarda definição de compartilhamento dos registros.
+- [ ] Regressão de orçamento, OS, agenda, estoque, financeiro e registros antigos.
+- [ ] Verificar presença de credenciais privadas sem expor seus valores.
+
 ## Evolução profissional solicitada
 - [x] Validar integração de agendamento sem cadastro ao painel: criar, consultar e excluir pela interface.
 - [x] Corrigir próximos atendimentos, mês local, garantias futuras e tratamento de erro no painel.

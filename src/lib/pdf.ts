@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import { brl, dateBR } from "./format";
+import { filledPairs, reportClientPairs } from './report-content';
 
 export type Company = {
   name: string;
@@ -380,21 +381,21 @@ export async function reportPdf(opts: {
     logo,
   );
 
-  y = sectionTitle(doc, y, "Identificação");
-  y = pair(doc, y, [
-    ["Cliente", client?.name ?? "—"],
-    ["Local da inspeção", report.location ?? "—"],
-    ["Equipamento", equipment?.type ?? "—"],
-    ["Marca / Modelo", [equipment?.brand, equipment?.model].filter(Boolean).join(" / ") || "—"],
-    ["Nº de série", equipment?.serial_number ?? "—"],
-    ["Técnico responsável", report.technician_name ?? "—"],
+  const pairsSection = (title: string, rows: [string, unknown][]) => {
+    const filled = filledPairs(rows);
+    if (!filled.length) return;
+    y = sectionTitle(doc, y, title);
+    y = pair(doc, y, filled);
+  };
+  pairsSection('Dados do cliente', reportClientPairs(client));
+  pairsSection('Identificação', [
+    ['Local da inspeção', report.location],
+    ['Equipamento', equipment?.type],
+    ['Marca / Modelo', [equipment?.brand, equipment?.model].filter(Boolean).join(' / ')],
+    ['Nº de série', equipment?.serial_number],
+    ['Técnico responsável', report.technician_name],
   ]);
-
-  y = sectionTitle(doc, y, "Inspeção técnica");
-  y = pair(
-    doc,
-    y,
-    [
+  pairsSection('Inspeção técnica', [
       ["Estado geral", report.general_condition ?? "—"],
       ["Compressor", report.compressor ?? "—"],
       ["Condensador", report.condenser ?? "—"],
@@ -409,31 +410,16 @@ export async function reportPdf(opts: {
       ["Dreno", report.drain ?? "—"],
       ["Sistema de degelo", report.defrost_system ?? "—"],
       ["Vazamento de fluido", report.refrigerant_leak ?? "—"],
-    ],
-    2,
-  );
-
-  y = sectionTitle(doc, y, "Medições");
-  y = pair(
-    doc,
-    y,
-    [
+    ]);
+  pairsSection('Medições', [
       ["Pressões", report.pressures ?? "—"],
       ["Temperaturas", report.temperatures ?? "—"],
       ["Corrente elétrica", report.current_reading ?? "—"],
       ["Tensão", report.voltage ?? "—"],
       ["Estado do fluido refrigerante", report.refrigerant_state ?? "—"],
-    ],
-    2,
-  );
+    ]);
 
-  if (y > 215) {
-    footer(doc, company);
-    doc.addPage();
-    y = header(doc, company, "Laudo Técnico", `${report.number} — continuação`, logo);
-  }
-
-  y = sectionTitle(doc, y, "Conclusão técnica");
+  if (filledPairs([['Diagnóstico',report.diagnosis],['Causa',report.probable_cause],['Recomendação',report.recommendation],['Serviço',report.recommended_service]]).length) y = sectionTitle(doc, y, "Conclusão técnica");
   y = block(doc, y, "Diagnóstico técnico", report.diagnosis);
   y = block(doc, y, "Causa provável do problema", report.probable_cause);
   y = block(doc, y, "Recomendação técnica", report.recommendation);
