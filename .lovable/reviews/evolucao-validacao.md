@@ -18,7 +18,7 @@
 - Verificação básica de segurança: nenhuma ocorrência retornada nesta execução. Não substitui a análise aprofundada.
 
 ## Ainda não declarar concluído
-- A análise aprofundada de segurança está em andamento; resultado depende do término do serviço.
+- A análise aprofundada terminou sem ocorrências na versão examinada. Parte dos resultados está marcada como desatualizada e não cobre alterações posteriores; isso não comprova segurança total da versão atual.
 - Entrega push com o sistema fechado depende da configuração de um serviço de notificações e das permissões do aparelho/navegador.
 - Ainda faltam validações completas de recuperação de senha, emissão dos quatro documentos, estoque/ordens e permissões entre contas independentes.
 - Filtros por período, novos indicadores, paginação e outras melhorias do documento continuam fora do escopo concluído desta etapa.

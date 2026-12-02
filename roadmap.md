@@ -10,7 +10,7 @@
 - [ ] Atualizações entre telas, indicadores reais e filtros por período.
 - [ ] Validar formulários, navegação, desempenho e principais fluxos em computador e celular.
 - [ ] Notificações push: depende de serviço externo configurado e permissões do navegador.
-- [ ] Análise aprofundada de segurança: depende do término da verificação iniciada.
+- [x] Ler resultado da análise aprofundada: nenhuma ocorrência na versão examinada; parte dos resultados não cobre alterações posteriores.
 - [ ] Entregar relatório objetivo de resultados e limitações verificadas.
 
 ## Concluído
