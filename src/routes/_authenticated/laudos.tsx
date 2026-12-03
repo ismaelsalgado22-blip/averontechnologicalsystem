@@ -24,6 +24,8 @@ import { reportPdf } from "@/lib/pdf";
 import { useCompany, FALLBACK_COMPANY, companyLogo } from "@/hooks/use-company";
 import { usePdfViewer } from "@/components/pdf-view";
 import { DeleteButton } from "@/components/delete-button";
+import { CustomFields, CustomValues } from '@/components/custom-fields';
+import { useModuleFields } from '@/hooks/use-module-fields';
 
 export const Route = createFileRoute("/_authenticated/laudos")({
   head: () => ({
@@ -32,6 +34,8 @@ export const Route = createFileRoute("/_authenticated/laudos")({
       { name: "description", content: "Emita laudos técnicos com checklist de inspeção, medições, diagnóstico e recomendações." },
       { property: "og:title", content: "Laudos técnicos | Averon" },
       { property: "og:description", content: "Checklist completo de inspeção em refrigeração com laudo em PDF." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -89,6 +93,9 @@ function ReportsPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [customValues,setCustomValues]=useState<Record<string,string>>({});
+  const {data: customFields}=useModuleFields('technical_reports');
+  const {data: clientCustomFields}=useModuleFields('clients');
 
   const { data: reports } = useQuery({
     queryKey: ["technical_reports"],
@@ -118,6 +125,7 @@ function ReportsPage() {
       );
       payload.inspection_date = form["inspection_date"];
       payload.photos = photos;
+      payload.custom_values = customValues;
       const { error } = editId
         ? await supabase.from("technical_reports").update(payload).eq("id", editId)
         : await supabase.from("technical_reports").insert(payload);
@@ -128,6 +136,7 @@ function ReportsPage() {
       setOpen(false);
       setForm(emptyForm);
       setPhotos([]);
+      setCustomValues({});
       setEditId(null);
       qc.invalidateQueries({ queryKey: ["technical_reports"] });
     },
@@ -142,7 +151,7 @@ function ReportsPage() {
       : null;
     if (equipmentResult?.error) throw equipmentResult.error;
     const eq = equipmentResult?.data ?? null;
-    return await reportPdf({ logo: await companyLogo(company), company: company ?? FALLBACK_COMPANY, report, client, equipment: eq });
+    return await reportPdf({ logo: await companyLogo(company), company: company ?? FALLBACK_COMPANY, report, client, equipment: eq, customFields:customFields ?? [], clientCustomFields:clientCustomFields ?? [] });
   };
 
   const downloadPdf = (item: any) => pdf.show(() => buildPdf(item));
@@ -171,6 +180,7 @@ function ReportsPage() {
             onClick={() => {
               setForm(emptyForm);
               setPhotos([]);
+              setCustomValues({});
               setEditId(null);
               setOpen(true);
             }}
@@ -208,6 +218,7 @@ function ReportsPage() {
                     {r.technician_name ? ` • ${r.technician_name}` : ""}
                   </p>
                   {r.diagnosis && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{r.diagnosis}</p>}
+                  <CustomValues module="technical_reports" values={r.custom_values}/>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -218,6 +229,7 @@ function ReportsPage() {
                       Object.keys(emptyForm).forEach((k) => (next[k] = r[k] ?? ""));
                       setForm(next);
                       setPhotos(r.photos ?? []);
+                      setCustomValues(r.custom_values ?? {});
                       setEditId(r.id);
                       setOpen(true);
                     }}
@@ -370,6 +382,7 @@ function ReportsPage() {
             </Field>
 
             <PhotoUpload label="Fotos da inspeção" folder="laudos" paths={photos} onChange={setPhotos} />
+            <CustomFields module="technical_reports" values={customValues} onChange={setCustomValues}/>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>

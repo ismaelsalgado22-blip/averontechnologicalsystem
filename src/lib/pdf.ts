@@ -370,6 +370,8 @@ export async function reportPdf(opts: {
   client: any;
   equipment: any;
   logo?: string | undefined;
+  customFields?: { id:string; label:string; visible:boolean }[];
+  clientCustomFields?: { id:string; label:string; visible:boolean }[];
 }) {
   const { company, report, client, equipment, logo } = opts;
   const doc = new jsPDF();
@@ -388,6 +390,7 @@ export async function reportPdf(opts: {
     y = pair(doc, y, filled);
   };
   pairsSection('Dados do cliente', reportClientPairs(client));
+  pairsSection('Informações adicionais do cliente', (opts.clientCustomFields ?? []).filter(f=>f.visible).map(f=>[f.label,client?.custom_values?.[f.id]]));
   pairsSection('Identificação', [
     ['Local da inspeção', report.location],
     ['Equipamento', equipment?.type],
@@ -424,6 +427,7 @@ export async function reportPdf(opts: {
   y = block(doc, y, "Causa provável do problema", report.probable_cause);
   y = block(doc, y, "Recomendação técnica", report.recommendation);
   y = block(doc, y, "Serviço recomendado", report.recommended_service);
+  pairsSection('Informações adicionais', (opts.customFields ?? []).filter(f=>f.visible).map(f=>[f.label,report.custom_values?.[f.id]]));
 
   const h = doc.internal.pageSize.getHeight();
   const sy = space(doc, y + 10, 18);

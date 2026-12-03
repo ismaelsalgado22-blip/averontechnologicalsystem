@@ -36,6 +36,20 @@
       "when": 1794277301919,
       "tag": "0004_optional_order_id_and_notification_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796335404083,
+      "tag": "0005_module_custom_fields_clients_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796335619288,
+      "tag": "0006_avoid_document_number_collisions",
+      "breakpoints": true
     }
   ]
 }

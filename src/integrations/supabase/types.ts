@@ -297,6 +297,7 @@ export type Database = {
           contact_person: string | null
           created_at: string
           created_by: string | null
+          custom_values: NonNullable<Json>
           district: string | null
           document: string | null
           email: string | null
@@ -322,6 +323,7 @@ export type Database = {
           contact_person?: string | null
           created_at?: string
           created_by?: string | null
+          custom_values?: NonNullable<Json>
           district?: string | null
           document?: string | null
           email?: string | null
@@ -346,6 +348,7 @@ export type Database = {
           contact_person?: string | null
           created_at?: string
           created_by?: string | null
+          custom_values?: NonNullable<Json>
           district?: string | null
           document?: string | null
           email?: string | null
@@ -687,6 +690,43 @@ export type Database = {
           },
         ]
       }
+      module_fields: {
+        Row: {
+          created_at: string
+          field_type: string
+          id: string
+          label: string
+          module: string
+          owner_id: string
+          position: number
+          required: boolean
+          visible: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          field_type?: string
+          id?: string
+          label: string
+          module: string
+          owner_id?: string
+          position?: number
+          required?: boolean
+          visible?: boolean
+        }
+        Update: {
+          created_at?: string
+          field_type?: string
+          id?: string
+          label?: string
+          module?: string
+          owner_id?: string
+          position?: number
+          required?: boolean
+          visible?: boolean
+        }
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
           settings: NonNullable<Json>
@@ -995,6 +1035,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           current_reading: string | null
+          custom_values: NonNullable<Json>
           defrost_system: string | null
           diagnosis: string | null
           drain: string | null
@@ -1034,6 +1075,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           current_reading?: string | null
+          custom_values?: NonNullable<Json>
           defrost_system?: string | null
           diagnosis?: string | null
           drain?: string | null
@@ -1072,6 +1114,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           current_reading?: string | null
+          custom_values?: NonNullable<Json>
           defrost_system?: string | null
           diagnosis?: string | null
           drain?: string | null

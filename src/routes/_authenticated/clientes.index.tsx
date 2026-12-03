@@ -24,6 +24,7 @@ import { maskDoc, maskPhone } from "@/lib/format";
 import { DeleteButton } from "@/components/delete-button";
 import { CepInput } from "@/components/cep-input";
 import { validateContact } from "@/lib/validation";
+import { CustomFields, CustomValues } from '@/components/custom-fields';
 
 export const Route = createFileRoute("/_authenticated/clientes/")({
   head: () => ({
@@ -32,6 +33,8 @@ export const Route = createFileRoute("/_authenticated/clientes/")({
       { name: "description", content: "Cadastro de clientes pessoa física e jurídica com histórico de atendimentos." },
       { property: "og:title", content: "Clientes | Averon" },
       { property: "og:description", content: "Cadastro e histórico de clientes da Averon." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -76,6 +79,7 @@ const empty = {
   city: "",
   state: "",
   notes: "",
+  custom_values: {} as Record<string,string>,
 };
 
 export function ClientForm({
@@ -167,6 +171,7 @@ export function ClientForm({
           onChange={(e) => set("notes", e.target.value)}
         />
       </Field>
+      <CustomFields module="clients" values={value.custom_values ?? {}} onChange={custom_values => onChange({...value,custom_values})}/>
     </div>
   );
 }
@@ -203,7 +208,7 @@ function ClientsPage() {
       const payload = Object.fromEntries(
         Object.entries(parsed.data).map(([k, v]) => [k, v === "" ? null : v]),
       );
-      const { error } = await supabase.from("clients").insert(payload as any);
+      const { error } = await supabase.from("clients").insert({...payload,custom_values:form.custom_values} as any);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -293,6 +298,7 @@ function ClientsPage() {
                 {(c.city || c.state) && <p>{[c.city, c.state].filter(Boolean).join(" / ")}</p>}
               </div>
               <div className="mt-auto flex gap-2">
+                <CustomValues module="clients" values={c.custom_values}/>
                 <Button asChild size="sm" variant="outline">
                   <Link to="/clientes/$id" params={{ id: c.id }}>
                     Abrir ficha

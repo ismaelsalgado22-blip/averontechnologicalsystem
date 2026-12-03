@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BUDGET_STATUS, WO_STATUS, brl, dateBR, dateTimeBR, warrantyState } from "@/lib/format";
 import { DeleteButton } from "@/components/delete-button";
 import { validateContact } from "@/lib/validation";
+import { CustomValues } from '@/components/custom-fields';
 
 export const Route = createFileRoute("/_authenticated/clientes/$id")({
   head: () => ({
@@ -27,6 +28,8 @@ export const Route = createFileRoute("/_authenticated/clientes/$id")({
       { name: "description", content: "Histórico completo do cliente: equipamentos, orçamentos, ordens de serviço e garantias." },
       { property: "og:title", content: "Ficha do cliente | Averon" },
       { property: "og:description", content: "Histórico de atendimentos e documentos do cliente." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -94,6 +97,7 @@ function ClientDetail() {
 
   return (
     <div className="space-y-5">
+      <CustomValues module="clients" values={c.custom_values}/>
       <Button asChild variant="ghost" size="sm">
         <Link to="/clientes">
           <ArrowLeft className="size-4" />

@@ -12,6 +12,7 @@ import { useProfile } from "@/hooks/use-auth";
 import { removeFile, signedUrl, uploadFile } from "@/lib/storage";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { NotificationPreferences } from "@/components/notification-preferences";
+import { ModuleFieldSettings } from '@/components/module-field-settings';
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({
@@ -20,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
       { name: "description", content: "Dados da empresa, contatos, dados bancários e termos padrão de garantia e pagamento." },
       { property: "og:title", content: "Configurações da empresa | Averon" },
       { property: "og:description", content: "Informações que aparecem nos orçamentos, ordens de serviço e certificados." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -141,6 +144,7 @@ function SettingsPage() {
       )}
 
       <NotificationPreferences />
+      <ModuleFieldSettings />
 
       <div className="surface-panel space-y-4 p-5">
         <h2 className="font-display text-base font-semibold">Logomarca da empresa</h2>

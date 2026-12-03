@@ -1,12 +1,17 @@
 # Roadmap
 
 ## Prioridades do documento de configurações
-- [ ] Configurações persistentes e campos personalizados: iniciar em Clientes e Laudos, depois expandir aos demais módulos.
-- [ ] Corrigir laudo PDF: documento e endereço completos, apenas conteúdo preenchido e paginação.
+- [x] Estrutura persistente de campos personalizados integrada a criação/edição de Clientes e Laudos e ao PDF do laudo.
+- [ ] Validar criação, edição, ocultação e reordenação de campos pela interface: depende de sessão autorizada de administrador; conta do solicitante é Administrativo.
+- [ ] Expandir configurações aos demais módulos, campos nativos, filtros e outros PDFs.
+- [x] Corrigir laudo PDF: documento e endereço completos, remover valores/seções vazias; download real parcial e teste automatizado multipágina passaram.
+- [ ] Validar PDF real com formulário completo e quase vazio; apenas formulário parcial foi exercitado nesta etapa.
 - [ ] Categorias persistentes de Serviços com edição, ativação e ordenação.
-- [ ] Permissões de equipe e por ação: aguarda definição de compartilhamento dos registros.
+- [ ] Permissões por ação e módulo: manter técnicos e administrativos restritos aos próprios registros, conforme resposta confirmada.
 - [ ] Regressão de orçamento, OS, agenda, estoque, financeiro e registros antigos.
-- [ ] Verificar presença de credenciais privadas sem expor seus valores.
+- [x] Verificar padrões de chaves privadas nos arquivos rastreados e variáveis locais: nenhuma encontrada nos padrões examinados; chave de acesso local é pública.
+- [x] Corrigir colisão de numeração entre contas e validar emissão real de laudo após a correção.
+- [x] Confirmar que Administrativo não cria campos por chamada direta e não lê Clientes/Laudos de outras contas.
 
 ## Evolução profissional solicitada
 - [x] Validar integração de agendamento sem cadastro ao painel: criar, consultar e excluir pela interface.
