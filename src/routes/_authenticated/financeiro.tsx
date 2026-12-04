@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Plus } from "lucide-react";
+import { CheckCircle2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, StatusPill, EmptyState } from "@/components/page-header";
@@ -51,6 +51,8 @@ function FinancePage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState("todos");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [paidAt, setPaidAt] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
 
   const { data: payments } = useQuery({
@@ -75,11 +77,11 @@ function FinancePage() {
         .data ?? [],
   });
 
-  const create = useMutation({
+  const save = useMutation({
     mutationFn: async () => {
       if (!form.client_id) throw new Error("Selecione o cliente");
       if (num(form.amount) <= 0) throw new Error("Informe o valor a receber");
-      const { error } = await supabase.from("payments").insert({
+      const payload = {
         client_id: form.client_id,
         work_order_id: form.work_order_id || null,
         description: form.description || null,
@@ -88,18 +90,25 @@ function FinancePage() {
         method: form.method as any,
         installments: Number(form.installments) || 1,
         status: form.status as any,
-        paid_at: form.status === "pago" ? today() : null,
+        paid_at: form.status === "pago" ? paidAt ?? today() : null,
         notes: form.notes || null,
-      });
+      };
+      const { data, error } = editId
+        ? await supabase.from("payments").update(payload).eq("id", editId).select("id").single()
+        : await supabase.from("payments").insert(payload).select("id").single();
       if (error) throw error;
+      if (!data) throw new Error("Não foi possível salvar o lançamento");
     },
     onSuccess: () => {
-      toast.success("Lançamento criado");
+      toast.success(editId ? "Lançamento atualizado" : "Lançamento criado");
       setOpen(false);
       setForm(emptyForm);
+      setEditId(null);
+      setPaidAt(null);
       qc.invalidateQueries({ queryKey: ["payments"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
-    onError: (e: any) => toast.error(e.message ?? "Falha ao lançar pagamento"),
+    onError: (e: any) => toast.error(e.message ?? "Falha ao salvar pagamento"),
   });
 
   const markPaid = useMutation({
@@ -133,6 +142,23 @@ function FinancePage() {
   const set = (k: keyof typeof emptyForm, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const clientOrders = (orders ?? []).filter((o: any) => o.client_id === form.client_id);
 
+  const openEdit = (payment: any) => {
+    setForm({
+      client_id: payment.client_id,
+      work_order_id: payment.work_order_id ?? "",
+      description: payment.description ?? "",
+      amount: String(payment.amount),
+      due_date: payment.due_date,
+      method: payment.method,
+      installments: String(payment.installments ?? 1),
+      status: payment.status,
+      notes: payment.notes ?? "",
+    });
+    setPaidAt(payment.paid_at ?? null);
+    setEditId(payment.id);
+    setOpen(true);
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -142,6 +168,8 @@ function FinancePage() {
           <Button
             onClick={() => {
               setForm(emptyForm);
+              setEditId(null);
+              setPaidAt(null);
               setOpen(true);
             }}
           >
@@ -224,6 +252,10 @@ function FinancePage() {
                             Receber
                           </Button>
                         )}
+                        <Button size="sm" variant="outline" onClick={() => openEdit(p)}>
+                          <Pencil className="size-4" />
+                          Editar
+                        </Button>
                         <DeleteButton
                           table="payments"
                           id={p.id}
@@ -244,7 +276,7 @@ function FinancePage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Novo lançamento</DialogTitle>
+            <DialogTitle>{editId ? "Editar lançamento" : "Novo lançamento"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -343,8 +375,8 @@ function FinancePage() {
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => create.mutate()} disabled={create.isPending}>
-              Salvar lançamento
+            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+              {editId ? "Salvar alterações" : "Salvar lançamento"}
             </Button>
           </DialogFooter>
         </DialogContent>

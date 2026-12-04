@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileDown, Plus, Search, Trash2, Wrench } from "lucide-react";
+import { FileDown, Pencil, Plus, Search, Trash2, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, StatusPill, EmptyState } from "@/components/page-header";
@@ -69,6 +69,7 @@ function BudgetsPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("todos");
   const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [items, setItems] = useState<Item[]>([]);
 
@@ -111,25 +112,28 @@ function BudgetsPage() {
   const computedTotal = Math.max(0, laborTotal + itemsTotal + num(form.travel_fee) - num(form.discount));
   const total = manualTotal.trim() !== "" ? num(manualTotal) : computedTotal;
 
-  const create = useMutation({
+  const save = useMutation({
     mutationFn: async () => {
       if (!form.client_id) throw new Error("Selecione o cliente");
       if (!items.length) throw new Error("Adicione pelo menos um item ao orçamento");
-      const { error } = await supabase.rpc('save_budget', {
+      const { data, error } = await supabase.rpc('save_budget', {
+        ...(editId ? { budget_id: editId } : {}),
         payload: { client_id: form.client_id, equipment_id: form.equipment_id || null, issue_date: form.issue_date, valid_until: form.valid_until || null, problem_description: form.problem_description || null, discount: num(form.discount), travel_fee: num(form.travel_fee), labor_total: laborTotal, items_total: itemsTotal, total, payment_conditions: form.payment_conditions || null, deadline: form.deadline || null, notes: form.notes || null },
         items: items.map(i => ({ kind: i.kind, description: i.description, quantity: num(i.quantity), unit_price: num(i.unit_price), product_id: i.product_id || null, service_id: i.service_id || null })),
       });
       if (error) throw error;
+      if (!data) throw new Error("Não foi possível salvar o orçamento");
     },
     onSuccess: () => {
-      toast.success("Orçamento criado");
+      toast.success(editId ? "Orçamento atualizado" : "Orçamento criado");
       setOpen(false);
       setForm(emptyForm);
       setItems([]);
       setManualTotal("");
+      setEditId(null);
       qc.invalidateQueries({ queryKey: ["budgets"] });
     },
-    onError: (e: any) => toast.error(e.message ?? "Falha ao criar orçamento"),
+    onError: (e: any) => toast.error(e.message ?? "Falha ao salvar orçamento"),
   });
 
   const changeStatus = useMutation({
@@ -190,6 +194,39 @@ function BudgetsPage() {
   const set = (k: keyof typeof emptyForm, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const clientEquip = (equipment ?? []).filter((e: any) => e.client_id === form.client_id);
 
+  const openEdit = async (budget: any) => {
+    const { data, error } = await supabase.from("budget_items").select("*").eq("budget_id", budget.id);
+    if (error) {
+      toast.error("Não foi possível carregar os itens do orçamento");
+      return;
+    }
+    setForm({
+      client_id: budget.client_id,
+      equipment_id: budget.equipment_id ?? "",
+      issue_date: budget.issue_date,
+      valid_until: budget.valid_until ?? "",
+      problem_description: budget.problem_description ?? "",
+      discount: String(budget.discount ?? 0),
+      travel_fee: String(budget.travel_fee ?? 0),
+      payment_conditions: budget.payment_conditions ?? "",
+      deadline: budget.deadline ?? "",
+      notes: budget.notes ?? "",
+    });
+    const nextItems: Item[] = (data ?? []).map((item: any) => ({
+      kind: item.kind === "peca" ? "peca" : "servico",
+      description: item.description,
+      quantity: String(item.quantity),
+      unit_price: String(item.unit_price),
+      product_id: item.product_id,
+      service_id: item.service_id,
+    }));
+    setItems(nextItems);
+    const calculated = Math.max(0, nextItems.reduce((sum, item) => sum + num(item.quantity) * num(item.unit_price), 0) + num(budget.travel_fee) - num(budget.discount));
+    setManualTotal(Math.abs(Number(budget.total) - calculated) > 0.005 ? String(budget.total) : "");
+    setEditId(budget.id);
+    setOpen(true);
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -201,6 +238,7 @@ function BudgetsPage() {
               setForm(emptyForm);
               setItems([]);
               setManualTotal("");
+              setEditId(null);
               setOpen(true);
             }}
           >
@@ -276,7 +314,11 @@ function BudgetsPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button size="sm" variant="secondary" onClick={() => downloadPdf(b)}>
+                <Button size="sm" variant="secondary" onClick={() => openEdit(b)}>
+                  <Pencil className="size-4" />
+                  Editar
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => downloadPdf(b)}>
                   <FileDown className="size-4" />
                   PDF
                 </Button>
@@ -312,7 +354,7 @@ function BudgetsPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Novo orçamento</DialogTitle>
+            <DialogTitle>{editId ? "Editar orçamento" : "Novo orçamento"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -521,8 +563,8 @@ function BudgetsPage() {
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => create.mutate()} disabled={create.isPending}>
-              Salvar orçamento
+            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+              {editId ? "Salvar alterações" : "Salvar orçamento"}
             </Button>
           </DialogFooter>
         </DialogContent>

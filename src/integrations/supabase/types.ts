@@ -1487,7 +1487,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
-      save_budget: { Args: { items: Json; payload: Json }; Returns: string }
+      save_budget: {
+        Args: { budget_id?: string; items: Json; payload: Json }
+        Returns: string
+      }
       save_work_order: {
         Args: { items: Json; order_id?: string; payload: Json }
         Returns: string

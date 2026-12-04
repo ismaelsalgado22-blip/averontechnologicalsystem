@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileDown, Plus, Search } from "lucide-react";
+import { FileDown, Pencil, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, StatusPill, EmptyState } from "@/components/page-header";
@@ -59,6 +59,7 @@ function WarrantiesPage() {
   const pdf = usePdfViewer();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
 
   const { data: warranties } = useQuery({
@@ -87,12 +88,12 @@ function WarrantiesPage() {
         .data ?? [],
   });
 
-  const create = useMutation({
+  const save = useMutation({
     mutationFn: async () => {
       if (!form.client_id) throw new Error("Selecione o cliente");
       const days = Number(form.days);
       if (!days || days < 1) throw new Error("Informe o prazo de garantia em dias");
-      const { error } = await supabase.from("warranties").insert({
+      const payload = {
         client_id: form.client_id,
         equipment_id: form.equipment_id || null,
         work_order_id: form.work_order_id || null,
@@ -101,19 +102,25 @@ function WarrantiesPage() {
         service_date: form.service_date,
         start_date: form.start_date,
         days,
-        conditions: form.conditions || company?.warranty_terms || null,
+        conditions: form.conditions || (!editId ? company?.warranty_terms : null) || null,
         exclusions: form.exclusions || null,
         notes: form.notes || null,
-      });
+      };
+      const { data, error } = editId
+        ? await supabase.from("warranties").update(payload).eq("id", editId).select("id").single()
+        : await supabase.from("warranties").insert(payload).select("id").single();
       if (error) throw error;
+      if (!data) throw new Error("Não foi possível salvar a garantia");
     },
     onSuccess: () => {
-      toast.success("Certificado de garantia emitido");
+      toast.success(editId ? "Garantia atualizada" : "Certificado de garantia emitido");
       setOpen(false);
       setForm(emptyForm);
+      setEditId(null);
       qc.invalidateQueries({ queryKey: ["warranties"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
-    onError: (e: any) => toast.error(e.message ?? "Falha ao emitir garantia"),
+    onError: (e: any) => toast.error(e.message ?? "Falha ao salvar garantia"),
   });
 
   const buildPdf = async (w: any) => {
@@ -148,6 +155,24 @@ function WarrantiesPage() {
   const clientEquip = (equipment ?? []).filter((e: any) => e.client_id === form.client_id);
   const clientOrders = (orders ?? []).filter((o: any) => o.client_id === form.client_id);
 
+  const openEdit = (warranty: any) => {
+    setForm({
+      client_id: warranty.client_id,
+      equipment_id: warranty.equipment_id ?? "",
+      work_order_id: warranty.work_order_id ?? "",
+      service_performed: warranty.service_performed ?? "",
+      parts_used: warranty.parts_used ?? "",
+      service_date: warranty.service_date,
+      start_date: warranty.start_date,
+      days: String(warranty.days),
+      conditions: warranty.conditions ?? "",
+      exclusions: warranty.exclusions ?? "",
+      notes: warranty.notes ?? "",
+    });
+    setEditId(warranty.id);
+    setOpen(true);
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -157,6 +182,7 @@ function WarrantiesPage() {
           <Button
             onClick={() => {
               setForm(emptyForm);
+              setEditId(null);
               setOpen(true);
             }}
           >
@@ -201,6 +227,10 @@ function WarrantiesPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => openEdit(w)}>
+                      <Pencil className="size-4" />
+                      Editar
+                    </Button>
                     <Button size="sm" variant="outline" onClick={() => downloadPdf(w)}>
                       <FileDown className="size-4" />
                       Certificado
@@ -229,7 +259,7 @@ function WarrantiesPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Emitir certificado de garantia</DialogTitle>
+            <DialogTitle>{editId ? "Editar garantia" : "Emitir certificado de garantia"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -328,13 +358,16 @@ function WarrantiesPage() {
             <Field label="Exclusões">
               <Textarea value={form.exclusions} rows={2} maxLength={1000} onChange={(e) => set("exclusions", e.target.value)} />
             </Field>
+            <Field label="Observações">
+              <Textarea value={form.notes} rows={2} maxLength={800} onChange={(e) => set("notes", e.target.value)} />
+            </Field>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => create.mutate()} disabled={create.isPending}>
-              Emitir certificado
+            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+              {editId ? "Salvar alterações" : "Emitir certificado"}
             </Button>
           </DialogFooter>
         </DialogContent>
