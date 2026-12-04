@@ -1,5 +1,12 @@
 # Roadmap
 
+## Personalização de todos os módulos
+- [ ] Campos personalizados e configuração dos campos nativos, preservando dados ocultos e validação no banco.
+- [ ] Listas com colunas configuráveis, ordenação e filtros persistentes por usuário.
+- [ ] PDFs com informações selecionáveis e textos padrão por módulo.
+- [ ] Permissões por usuário, módulo e ação, verificadas no banco sem compartilhar registros.
+- [ ] Verificar configuração, salvamento, leitura e bloqueios com testes e sessão autorizada.
+
 ## Prioridades do documento de configurações
 - [x] Disponibilizar edição completa em Orçamentos, Garantias e Financeiro.
 - [ ] Validar o salvamento dessas três edições pela interface: a autorização para criar uma conta de teste foi recusada.
