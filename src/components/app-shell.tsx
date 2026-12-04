@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useProfile } from "@/hooks/use-auth";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertsBell } from "@/components/alerts-bell";
 import { SubscriptionGate } from "@/components/subscription-gate";
 import { cn } from "@/lib/utils";
@@ -100,6 +101,29 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  const headerActions = (
+    <div className="ml-auto flex shrink-0 items-center gap-1">
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon" asChild>
+              <Link
+                to="/configuracoes"
+                aria-label="Configurações"
+                aria-current={pathname === "/configuracoes" ? "page" : undefined}
+                onClick={() => setOpen(false)}
+              >
+                <Settings className="size-5" />
+              </Link>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Configurações</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+      <AlertsBell />
+    </div>
+  );
+
   return (
     <SubscriptionGate><div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 z-40 hidden h-dvh w-64 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
@@ -136,9 +160,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Menu className="size-5" />
           </Button>
           <BrandLogo />
-          <div className="ml-auto"><AlertsBell /></div>
+          {headerActions}
         </header>
-        <div className="sticky top-0 z-30 hidden justify-end border-b border-border bg-background/85 px-6 py-2 backdrop-blur lg:flex"><AlertsBell /></div>
+        <div className="sticky top-0 z-30 hidden justify-end border-b border-border bg-background/85 px-6 py-2 backdrop-blur lg:flex">{headerActions}</div>
         <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">{children}</main>
       </div>
     </div></SubscriptionGate>

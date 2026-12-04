@@ -16,3 +16,4 @@
 - Document numbers remain globally unique under existing constraints; serialize allocation by prefix/year and skip numbers already used without changing existing documents.
 - Merge registered and guest appointments through the shared dashboard helper so both scheduling paths have identical ordering and eligibility rules.
 - Reject failed dashboard reads instead of presenting fabricated zero totals; refresh indicators periodically while the page is open.
+- Keep settings and alert header shortcuts in the shared AppShell actions so desktop and mobile expose the same navigation.
