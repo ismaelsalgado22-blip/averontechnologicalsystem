@@ -1,7 +1,8 @@
 # Roadmap
 
 ## Prioridades do documento de configurações
-- [ ] Disponibilizar edição completa e validar salvamento em Orçamentos, Garantias e Financeiro.
+- [x] Disponibilizar edição completa em Orçamentos, Garantias e Financeiro.
+- [ ] Validar o salvamento dessas três edições pela interface: a autorização para criar uma conta de teste foi recusada.
 - [x] Estrutura persistente de campos personalizados integrada a criação/edição de Clientes e Laudos e ao PDF do laudo.
 - [ ] Validar criação, edição, ocultação e reordenação de campos pela interface: depende de sessão autorizada de administrador; conta do solicitante é Administrativo.
 - [ ] Expandir configurações aos demais módulos, campos nativos, filtros e outros PDFs.
