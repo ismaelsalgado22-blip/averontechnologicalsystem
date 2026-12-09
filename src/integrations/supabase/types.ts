@@ -64,6 +64,7 @@ export type Database = {
           address: string | null
           client_id: string
           created_at: string
+          custom_values: NonNullable<Json>
           duration_minutes: number
           equipment_id: string | null
           id: string
@@ -83,6 +84,7 @@ export type Database = {
           address?: string | null
           client_id: string
           created_at?: string
+          custom_values?: NonNullable<Json>
           duration_minutes?: number
           equipment_id?: string | null
           id?: string
@@ -101,6 +103,7 @@ export type Database = {
           address?: string | null
           client_id?: string
           created_at?: string
+          custom_values?: NonNullable<Json>
           duration_minutes?: number
           equipment_id?: string | null
           id?: string
@@ -209,6 +212,7 @@ export type Database = {
           client_id: string
           created_at: string
           created_by: string | null
+          custom_values: NonNullable<Json>
           deadline: string | null
           discount: number
           equipment_id: string | null
@@ -232,6 +236,7 @@ export type Database = {
           client_id: string
           created_at?: string
           created_by?: string | null
+          custom_values?: NonNullable<Json>
           deadline?: string | null
           discount?: number
           equipment_id?: string | null
@@ -254,6 +259,7 @@ export type Database = {
           client_id?: string
           created_at?: string
           created_by?: string | null
+          custom_values?: NonNullable<Json>
           deadline?: string | null
           discount?: number
           equipment_id?: string | null
@@ -518,6 +524,7 @@ export type Database = {
           compressor: string | null
           condition: string | null
           created_at: string
+          custom_values: NonNullable<Json>
           id: string
           install_date: string | null
           install_location: string | null
@@ -541,6 +548,7 @@ export type Database = {
           compressor?: string | null
           condition?: string | null
           created_at?: string
+          custom_values?: NonNullable<Json>
           id?: string
           install_date?: string | null
           install_location?: string | null
@@ -563,6 +571,7 @@ export type Database = {
           compressor?: string | null
           condition?: string | null
           created_at?: string
+          custom_values?: NonNullable<Json>
           id?: string
           install_date?: string | null
           install_location?: string | null
@@ -594,6 +603,7 @@ export type Database = {
           contact_name: string
           contact_phone: string
           created_at: string
+          custom_values: NonNullable<Json>
           duration_minutes: number
           id: string
           notes: string | null
@@ -613,6 +623,7 @@ export type Database = {
           contact_name: string
           contact_phone: string
           created_at?: string
+          custom_values?: NonNullable<Json>
           duration_minutes?: number
           id?: string
           notes?: string | null
@@ -631,6 +642,7 @@ export type Database = {
           contact_name?: string
           contact_phone?: string
           created_at?: string
+          custom_values?: NonNullable<Json>
           duration_minutes?: number
           id?: string
           notes?: string | null
@@ -690,6 +702,34 @@ export type Database = {
           },
         ]
       }
+      module_access: {
+        Row: {
+          can_create: boolean
+          can_delete: boolean
+          can_edit: boolean
+          can_view: boolean
+          module: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          can_create?: boolean
+          can_delete?: boolean
+          can_edit?: boolean
+          can_view?: boolean
+          module: string
+          user_id: string
+        }
+        Update: {
+          can_create?: boolean
+          can_delete?: boolean
+          can_edit?: boolean
+          can_view?: boolean
+          module?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       module_fields: {
         Row: {
           created_at: string
@@ -698,6 +738,7 @@ export type Database = {
           label: string
           module: string
           owner_id: string
+          pdf_visible: boolean
           position: number
           required: boolean
           visible: boolean
@@ -710,6 +751,7 @@ export type Database = {
           label: string
           module: string
           owner_id?: string
+          pdf_visible?: boolean
           position?: number
           required?: boolean
           visible?: boolean
@@ -721,9 +763,35 @@ export type Database = {
           label?: string
           module?: string
           owner_id?: string
+          pdf_visible?: boolean
           position?: number
           required?: boolean
           visible?: boolean
+        }
+        Relationships: []
+      }
+      module_settings: {
+        Row: {
+          fields: NonNullable<Json>
+          list_preferences: NonNullable<Json>
+          module: string
+          owner_id: string
+          pdf_preferences: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          fields?: NonNullable<Json>
+          list_preferences?: NonNullable<Json>
+          module: string
+          owner_id?: string
+          pdf_preferences?: NonNullable<Json>
+        }
+        Update: {
+          fields?: NonNullable<Json>
+          list_preferences?: NonNullable<Json>
+          module?: string
+          owner_id?: string
+          pdf_preferences?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -795,6 +863,7 @@ export type Database = {
           budget_id: string | null
           client_id: string
           created_at: string
+          custom_values: NonNullable<Json>
           description: string | null
           due_date: string
           id: string
@@ -813,6 +882,7 @@ export type Database = {
           budget_id?: string | null
           client_id: string
           created_at?: string
+          custom_values?: NonNullable<Json>
           description?: string | null
           due_date?: string
           id?: string
@@ -830,6 +900,7 @@ export type Database = {
           budget_id?: string | null
           client_id?: string
           created_at?: string
+          custom_values?: NonNullable<Json>
           description?: string | null
           due_date?: string
           id?: string
@@ -872,6 +943,7 @@ export type Database = {
           code: string | null
           cost: number
           created_at: string
+          custom_values: NonNullable<Json>
           id: string
           min_stock: number
           name: string
@@ -888,6 +960,7 @@ export type Database = {
           code?: string | null
           cost?: number
           created_at?: string
+          custom_values?: NonNullable<Json>
           id?: string
           min_stock?: number
           name: string
@@ -903,6 +976,7 @@ export type Database = {
           code?: string | null
           cost?: number
           created_at?: string
+          custom_values?: NonNullable<Json>
           id?: string
           min_stock?: number
           name?: string
@@ -951,6 +1025,7 @@ export type Database = {
           active: boolean
           category: string
           created_at: string
+          custom_values: NonNullable<Json>
           description: string | null
           estimated_time: string | null
           id: string
@@ -965,6 +1040,7 @@ export type Database = {
           active?: boolean
           category?: string
           created_at?: string
+          custom_values?: NonNullable<Json>
           description?: string | null
           estimated_time?: string | null
           id?: string
@@ -978,6 +1054,7 @@ export type Database = {
           active?: boolean
           category?: string
           created_at?: string
+          custom_values?: NonNullable<Json>
           description?: string | null
           estimated_time?: string | null
           id?: string
@@ -1197,6 +1274,7 @@ export type Database = {
           conditions: string | null
           created_at: string
           created_by: string | null
+          custom_values: NonNullable<Json>
           days: number
           end_date: string | null
           equipment_id: string | null
@@ -1218,6 +1296,7 @@ export type Database = {
           conditions?: string | null
           created_at?: string
           created_by?: string | null
+          custom_values?: NonNullable<Json>
           days?: number
           end_date?: string | null
           equipment_id?: string | null
@@ -1238,6 +1317,7 @@ export type Database = {
           conditions?: string | null
           created_at?: string
           created_by?: string | null
+          custom_values?: NonNullable<Json>
           days?: number
           end_date?: string | null
           equipment_id?: string | null
@@ -1339,6 +1419,7 @@ export type Database = {
           compressor_current: string | null
           created_at: string
           created_by: string | null
+          custom_values: NonNullable<Json>
           diagnosis: string | null
           equipment_id: string | null
           executed_service: string | null
@@ -1374,6 +1455,7 @@ export type Database = {
           compressor_current?: string | null
           created_at?: string
           created_by?: string | null
+          custom_values?: NonNullable<Json>
           diagnosis?: string | null
           equipment_id?: string | null
           executed_service?: string | null
@@ -1408,6 +1490,7 @@ export type Database = {
           compressor_current?: string | null
           created_at?: string
           created_by?: string | null
+          custom_values?: NonNullable<Json>
           diagnosis?: string | null
           equipment_id?: string | null
           executed_service?: string | null
@@ -1480,6 +1563,18 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      module_access_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          full_name: string
+          roles: string[]
+          user_id: string
+        }[]
+      }
+      module_can: {
+        Args: { p_action: string; p_module: string }
         Returns: boolean
       }
       next_doc_number: { Args: { p_prefix: string }; Returns: string }
