@@ -1,3 +1,6 @@
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
+import { CustomFields, CustomValues } from "@/components/custom-fields";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,7 +41,7 @@ export const Route = createFileRoute("/_authenticated/estoque")({
 const empty = {
   name: "",
   code: "",
-  category: PRODUCT_CATEGORIES[0]!,
+  category: (PRODUCT_CATEGORIES[0] ?? "Outros"),
   unit: "un",
   stock: "0",
   min_stock: "0",
@@ -49,6 +52,10 @@ const empty = {
 
 function StockPage() {
   const qc = useQueryClient();
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("products");
+  const [customValues, setCustomValues] = useState<Record<string,string>>({});
+
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -84,6 +91,7 @@ function StockPage() {
         .safeParse(form);
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Dados inválidos");
       const payload = {
+        custom_values: customValues,
         name: form.name.trim(),
         code: form.code || null,
         category: form.category,
@@ -102,7 +110,7 @@ function StockPage() {
     onSuccess: () => {
       toast.success("Peça salva");
       setOpen(false);
-      setForm(empty);
+      setForm(empty); setCustomValues({});
       setEditId(null);
       qc.invalidateQueries({ queryKey: ["products"] });
     },
@@ -148,9 +156,9 @@ function StockPage() {
         title="Estoque de peças"
         description="Peças e materiais com baixa automática ao usar em ordens de serviço."
         actions={
-          <Button
+          <Button disabled={!access.can("products", "create")}
             onClick={() => {
-              setForm(empty);
+              setForm(empty); setCustomValues({});
               setEditId(null);
               setOpen(true);
             }}
@@ -189,7 +197,29 @@ function StockPage() {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      <ConfiguredList module="products" records={filtered} actions={row => <><Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => {
+                            setForm({
+                              name: row.name,
+                              code: row.code ?? "",
+                              category: row.category ?? (PRODUCT_CATEGORIES[0] ?? "Outros"),
+                              unit: row.unit,
+                              stock: String(row.stock),
+                              min_stock: String(row.min_stock),
+                              cost: String(row.cost),
+                              price: String(row.price),
+                              supplier: row.supplier ?? "",
+                            });
+                            setCustomValues(row.custom_values ?? {});
+                      setEditId(row.id);
+                            setOpen(true);
+                          }}
+                        >
+                          <Pencil className="size-4" />
+                        </Button><DeleteButton table="products" id={row.id} what="Registro" invalidate={["products"]}/></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState title="Nenhuma peça cadastrada" description="Cadastre compressores, capacitores, filtros e materiais." />
       ) : (
         <div className="surface-panel overflow-x-auto">
@@ -205,12 +235,12 @@ function StockPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filtered.map((p: any) => {
+              {configured.map((p: any) => {
                 const alert = Number(p.stock) <= Number(p.min_stock);
                 return (
                   <tr key={p.id}>
                     <td className="px-4 py-3">
-                      <p className="font-semibold">{p.name}</p>
+                      <p className="font-semibold">{p.name}</p><CustomValues module="products" values={p.custom_values}/>
                       <p className="text-xs text-muted-foreground">
                         {[p.code, p.supplier].filter(Boolean).join(" • ") || "—"}
                       </p>
@@ -241,7 +271,7 @@ function StockPage() {
                             setForm({
                               name: p.name,
                               code: p.code ?? "",
-                              category: p.category ?? PRODUCT_CATEGORIES[0]!,
+                              category: p.category ?? (PRODUCT_CATEGORIES[0] ?? "Outros"),
                               unit: p.unit,
                               stock: String(p.stock),
                               min_stock: String(p.min_stock),
@@ -249,7 +279,8 @@ function StockPage() {
                               price: String(p.price),
                               supplier: p.supplier ?? "",
                             });
-                            setEditId(p.id);
+                            setCustomValues(p.custom_values ?? {});
+                      setEditId(p.id);
                             setOpen(true);
                           }}
                         >
@@ -271,6 +302,7 @@ function StockPage() {
           </table>
         </div>
       )}
+      </>}</ConfiguredList>
 
       <div className="surface-panel p-5">
         <h2 className="font-display text-base font-semibold">Últimas movimentações</h2>
@@ -299,13 +331,13 @@ function StockPage() {
             <DialogTitle>{editId ? "Editar peça" : "Nova peça"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Nome *">
+            <Field label="Nome *" fieldKey="name">
               <Input value={form.name} maxLength={140} onChange={(e) => set("name", e.target.value)} />
             </Field>
-            <Field label="Código">
+            <Field label="Código" fieldKey="code">
               <Input value={form.code} maxLength={60} onChange={(e) => set("code", e.target.value)} />
             </Field>
-            <Field label="Categoria">
+            <Field label="Categoria" fieldKey="category">
               <Select value={form.category ?? ""} onValueChange={(v) => set("category", v)}>
                 <SelectTrigger>
                   <SelectValue />
@@ -319,30 +351,31 @@ function StockPage() {
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Unidade">
+            <Field label="Unidade" fieldKey="unit">
               <Input value={form.unit} maxLength={10} onChange={(e) => set("unit", e.target.value)} />
             </Field>
-            <Field label="Estoque atual">
+            <Field label="Estoque atual" fieldKey="stock">
               <Input inputMode="decimal" value={form.stock} onChange={(e) => set("stock", e.target.value)} />
             </Field>
-            <Field label="Estoque mínimo">
+            <Field label="Estoque mínimo" fieldKey="min_stock">
               <Input inputMode="decimal" value={form.min_stock} onChange={(e) => set("min_stock", e.target.value)} />
             </Field>
-            <Field label="Custo (R$)">
+            <Field label="Custo (R$)" fieldKey="cost">
               <Input inputMode="decimal" value={form.cost} onChange={(e) => set("cost", e.target.value)} />
             </Field>
-            <Field label="Preço de venda (R$)">
+            <Field label="Preço de venda (R$)" fieldKey="price">
               <Input inputMode="decimal" value={form.price} onChange={(e) => set("price", e.target.value)} />
             </Field>
-            <Field label="Fornecedor">
+            <Field label="Fornecedor" fieldKey="supplier">
               <Input value={form.supplier} maxLength={120} onChange={(e) => set("supplier", e.target.value)} />
             </Field>
           </div>
+          <CustomFields module="products" values={customValues} onChange={setCustomValues}/>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button onClick={() => save.mutate()} disabled={save.isPending || !access.can("products", editId ? "edit" : "create")}>
               Salvar
             </Button>
           </DialogFooter>

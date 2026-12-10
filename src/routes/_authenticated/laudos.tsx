@@ -1,3 +1,5 @@
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -86,6 +88,8 @@ const emptyForm: Record<string, string> = {
 
 function ReportsPage() {
   const qc = useQueryClient();
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("technical_reports");
   const { data: company } = useCompany();
   const pdf = usePdfViewer();
   const [q, setQ] = useState("");
@@ -151,7 +155,7 @@ function ReportsPage() {
       : null;
     if (equipmentResult?.error) throw equipmentResult.error;
     const eq = equipmentResult?.data ?? null;
-    return await reportPdf({ logo: await companyLogo(company), company: company ?? FALLBACK_COMPANY, report, client, equipment: eq, customFields:customFields ?? [], clientCustomFields:clientCustomFields ?? [] });
+    return await reportPdf({ configuration: moduleConfiguration, logo: await companyLogo(company), company: company ?? FALLBACK_COMPANY, report, client, equipment: eq, customFields:customFields ?? [], clientCustomFields:clientCustomFields ?? [] });
   };
 
   const downloadPdf = (item: any) => pdf.show(() => buildPdf(item));
@@ -176,7 +180,7 @@ function ReportsPage() {
         title="Laudos técnicos"
         description="Inspeção item por item, medições e recomendação técnica em PDF."
         actions={
-          <Button
+          <Button disabled={!access.can("technical_reports", "create")}
             onClick={() => {
               setForm(emptyForm);
               setPhotos([]);
@@ -202,11 +206,26 @@ function ReportsPage() {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      <ConfiguredList module="technical_reports" records={filtered} actions={row => <><Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      const next: Record<string, string> = { ...emptyForm };
+                      Object.keys(emptyForm).forEach((k) => (next[k] = r[k] ?? ""));
+                      setForm(next);
+                      setPhotos(row.photos ?? []);
+                      setCustomValues(row.custom_values ?? {});
+                      setEditId(row.id);
+                      setOpen(true);
+                    }}
+                  >
+                    Editar
+                  </Button><DeleteButton table="technical_reports" id={row.id} what="Registro" invalidate={["technical_reports"]}/><Button size="sm" variant="outline" onClick={() => downloadPdf(row)}>PDF</Button></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState title="Nenhum laudo emitido" description="Emita laudos para justificar trocas e orçamentos." />
       ) : (
         <div className="space-y-3">
-          {filtered.map((r: any) => (
+          {configured.map((r: any) => (
             <div key={r.id} className="surface-panel p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -263,6 +282,7 @@ function ReportsPage() {
           ))}
         </div>
       )}
+      </>}</ConfiguredList>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
@@ -271,7 +291,7 @@ function ReportsPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Cliente *">
+              <Field label="Cliente *" fieldKey="client_id">
                 <Select
                   value={form["client_id"] ?? ""}
                   onValueChange={(v) => setForm((f) => ({ ...f, client_id: v, equipment_id: "" }))}
@@ -288,7 +308,7 @@ function ReportsPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Equipamento">
+              <Field label="Equipamento" fieldKey="equipment_id">
                 <Select value={form["equipment_id"] ?? ""} onValueChange={(v) => set("equipment_id", v)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione" />
@@ -302,17 +322,17 @@ function ReportsPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Data da inspeção">
+              <Field label="Data da inspeção" fieldKey="inspection_date">
                 <Input
                   type="date"
                   value={form["inspection_date"]}
                   onChange={(e) => set("inspection_date", e.target.value)}
                 />
               </Field>
-              <Field label="Local">
+              <Field label="Local" fieldKey="location">
                 <Input value={form["location"]} maxLength={140} onChange={(e) => set("location", e.target.value)} />
               </Field>
-              <Field label="Técnico responsável">
+              <Field label="Técnico responsável" fieldKey="technician_name">
                 <Input
                   value={form["technician_name"]}
                   maxLength={120}
@@ -325,7 +345,7 @@ function ReportsPage() {
               <h3 className="kpi-label mb-2">Checklist de inspeção</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {CHECK_FIELDS.map(([k, label]) => (
-                  <Field key={k} label={label}>
+                  <Field key={k} label={label} fieldKey={k}>
                     <Select value={form[k] ?? ""} onValueChange={(v) => set(k, v)}>
                       <SelectTrigger>
                         <SelectValue placeholder="Avaliar" />
@@ -347,17 +367,17 @@ function ReportsPage() {
               <h3 className="kpi-label mb-2">Medições</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {MEASURE_FIELDS.map(([k, label]) => (
-                  <Field key={k} label={label}>
+                  <Field key={k} label={label} fieldKey={k}>
                     <Input value={form[k]} maxLength={80} onChange={(e) => set(k, e.target.value)} />
                   </Field>
                 ))}
               </div>
             </div>
 
-            <Field label="Diagnóstico">
+            <Field label="Diagnóstico" fieldKey="diagnosis">
               <Textarea value={form["diagnosis"]} rows={3} maxLength={1500} onChange={(e) => set("diagnosis", e.target.value)} />
             </Field>
-            <Field label="Causa provável">
+            <Field label="Causa provável" fieldKey="probable_cause">
               <Textarea
                 value={form["probable_cause"]}
                 rows={2}
@@ -365,7 +385,7 @@ function ReportsPage() {
                 onChange={(e) => set("probable_cause", e.target.value)}
               />
             </Field>
-            <Field label="Recomendação técnica">
+            <Field label="Recomendação técnica" fieldKey="recommendation">
               <Textarea
                 value={form["recommendation"]}
                 rows={3}
@@ -373,7 +393,7 @@ function ReportsPage() {
                 onChange={(e) => set("recommendation", e.target.value)}
               />
             </Field>
-            <Field label="Serviço recomendado">
+            <Field label="Serviço recomendado" fieldKey="recommended_service">
               <Input
                 value={form["recommended_service"]}
                 maxLength={200}
@@ -388,7 +408,7 @@ function ReportsPage() {
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button onClick={() => save.mutate()} disabled={save.isPending || !access.can("technical_reports", editId ? "edit" : "create")}>
               Salvar laudo
             </Button>
           </DialogFooter>

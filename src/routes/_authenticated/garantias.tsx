@@ -1,3 +1,7 @@
+import { useModuleFields } from "@/hooks/use-module-fields";
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
+import { CustomFields, CustomValues } from "@/components/custom-fields";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,6 +59,11 @@ const emptyForm = {
 
 function WarrantiesPage() {
   const qc = useQueryClient();
+  const { data: customFields } = useModuleFields("warranties");
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("warranties");
+  const [customValues, setCustomValues] = useState<Record<string,string>>({});
+
   const { data: company } = useCompany();
   const pdf = usePdfViewer();
   const [q, setQ] = useState("");
@@ -94,6 +103,7 @@ function WarrantiesPage() {
       const days = Number(form.days);
       if (!days || days < 1) throw new Error("Informe o prazo de garantia em dias");
       const payload = {
+        custom_values: customValues,
         client_id: form.client_id,
         equipment_id: form.equipment_id || null,
         work_order_id: form.work_order_id || null,
@@ -115,7 +125,7 @@ function WarrantiesPage() {
     onSuccess: () => {
       toast.success(editId ? "Garantia atualizada" : "Certificado de garantia emitido");
       setOpen(false);
-      setForm(emptyForm);
+      setForm(emptyForm); setCustomValues({});
       setEditId(null);
       qc.invalidateQueries({ queryKey: ["warranties"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -124,11 +134,14 @@ function WarrantiesPage() {
   });
 
   const buildPdf = async (w: any) => {
-    const { data: client } = await supabase.from("clients").select("*").eq("id", w.client_id).maybeSingle();
+    const { data: client, error: clientError } = await supabase.from("clients").select("*").eq("id", w.client_id).maybeSingle();
+    if (clientError) throw clientError;
     const eq = w.equipment_id
       ? (await supabase.from("equipment").select("*").eq("id", w.equipment_id).maybeSingle()).data
       : null;
     return await warrantyPdf({
+      configuration: moduleConfiguration,
+      customFields: customFields ?? [],
       company: company ?? FALLBACK_COMPANY,
       logo: await companyLogo(company),
       warranty: w,
@@ -169,6 +182,7 @@ function WarrantiesPage() {
       exclusions: warranty.exclusions ?? "",
       notes: warranty.notes ?? "",
     });
+    setCustomValues(warranty.custom_values ?? {});
     setEditId(warranty.id);
     setOpen(true);
   };
@@ -179,9 +193,9 @@ function WarrantiesPage() {
         title="Garantias"
         description="Certificados numerados com QR Code de validação pública."
         actions={
-          <Button
+          <Button disabled={!access.can("warranties", "create")}
             onClick={() => {
-              setForm(emptyForm);
+              setForm(emptyForm); setCustomValues({});
               setEditId(null);
               setOpen(true);
             }}
@@ -203,11 +217,12 @@ function WarrantiesPage() {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      <ConfiguredList module="warranties" records={filtered} actions={row => <><Button size="sm" variant="outline" disabled={!access.can("warranties", "edit")} onClick={() => openEdit(row)}>Editar</Button><Button size="sm" variant="outline" onClick={() => downloadPdf(row)}>PDF</Button><DeleteButton table="warranties" id={row.id} what="Registro" invalidate={["warranties"]}/></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState title="Nenhuma garantia emitida" description="Emita o certificado após concluir um serviço." />
       ) : (
         <div className="space-y-3">
-          {filtered.map((w: any) => {
+          {configured.map((w: any) => {
             const st = warrantyState(w.end_date);
             return (
               <div key={w.id} className="surface-panel p-4">
@@ -217,7 +232,7 @@ function WarrantiesPage() {
                       <span className="font-display text-base font-bold">{w.number}</span>
                       <StatusPill label={st.label} tone={st.tone} />
                     </div>
-                    <p className="text-sm font-semibold">{w.clients?.name}</p>
+                    <p className="text-sm font-semibold">{w.clients?.name}</p><CustomValues module="warranties" values={w.custom_values}/>
                     <p className="text-xs text-muted-foreground">
                       {w.days} dias • {dateBR(w.start_date)} até {dateBR(w.end_date)}
                       {w.equipment ? ` • ${w.equipment.type}` : ""}
@@ -255,6 +270,7 @@ function WarrantiesPage() {
           })}
         </div>
       )}
+      </>}</ConfiguredList>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -263,7 +279,7 @@ function WarrantiesPage() {
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Cliente *">
+              <Field label="Cliente *" fieldKey="client_id">
                 <Select
                   value={form.client_id}
                   onValueChange={(v) => setForm((f) => ({ ...f, client_id: v, equipment_id: "", work_order_id: "" }))}
@@ -280,7 +296,7 @@ function WarrantiesPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Equipamento">
+              <Field label="Equipamento" fieldKey="equipment_id">
                 <Select value={form.equipment_id ?? ""} onValueChange={(v) => set("equipment_id", v)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione" />
@@ -294,7 +310,7 @@ function WarrantiesPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Ordem de serviço">
+              <Field label="Ordem de serviço" fieldKey="work_order_id">
                 <Select
                   value={form.work_order_id}
                   onValueChange={(v) => {
@@ -314,13 +330,13 @@ function WarrantiesPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Data do serviço">
+              <Field label="Data do serviço" fieldKey="service_date">
                 <Input type="date" value={form.service_date} onChange={(e) => set("service_date", e.target.value)} />
               </Field>
-              <Field label="Início da garantia">
+              <Field label="Início da garantia" fieldKey="start_date">
                 <Input type="date" value={form.start_date} onChange={(e) => set("start_date", e.target.value)} />
               </Field>
-              <Field label="Prazo (dias)">
+              <Field label="Prazo (dias)" fieldKey="days">
                 <Select value={form.days ?? ""} onValueChange={(v) => set("days", v)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -335,7 +351,7 @@ function WarrantiesPage() {
                 </Select>
               </Field>
             </div>
-            <Field label="Serviço realizado">
+            <Field label="Serviço realizado" fieldKey="service_performed">
               <Textarea
                 value={form.service_performed}
                 rows={2}
@@ -343,10 +359,10 @@ function WarrantiesPage() {
                 onChange={(e) => set("service_performed", e.target.value)}
               />
             </Field>
-            <Field label="Peças utilizadas">
+            <Field label="Peças utilizadas" fieldKey="parts_used">
               <Textarea value={form.parts_used} rows={2} maxLength={800} onChange={(e) => set("parts_used", e.target.value)} />
             </Field>
-            <Field label="Condições da garantia">
+            <Field label="Condições da garantia" fieldKey="conditions">
               <Textarea
                 value={form.conditions}
                 rows={3}
@@ -355,18 +371,19 @@ function WarrantiesPage() {
                 onChange={(e) => set("conditions", e.target.value)}
               />
             </Field>
-            <Field label="Exclusões">
+            <Field label="Exclusões" fieldKey="exclusions">
               <Textarea value={form.exclusions} rows={2} maxLength={1000} onChange={(e) => set("exclusions", e.target.value)} />
             </Field>
-            <Field label="Observações">
+            <Field label="Observações" fieldKey="notes">
               <Textarea value={form.notes} rows={2} maxLength={800} onChange={(e) => set("notes", e.target.value)} />
             </Field>
           </div>
+          <CustomFields module="warranties" values={customValues} onChange={setCustomValues}/>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button onClick={() => save.mutate()} disabled={save.isPending || !access.can("warranties", editId ? "edit" : "create")}>
               {editId ? "Salvar alterações" : "Emitir certificado"}
             </Button>
           </DialogFooter>

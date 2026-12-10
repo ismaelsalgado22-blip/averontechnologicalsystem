@@ -1,3 +1,5 @@
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +11,7 @@ import { PageHeader, EmptyState } from "@/components/page-header";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ConfigurableField } from "@/components/configurable-field";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -101,19 +103,19 @@ export function ClientForm({
       </Tabs>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={pj ? "Razão social *" : "Nome completo *"}>
+        <Field label={pj ? "Razão social *" : "Nome completo *"} fieldKey="name">
           <Input value={value.name} maxLength={160} onChange={(e) => set("name", e.target.value)} />
         </Field>
         {pj && (
-          <Field label="Nome fantasia">
+          <Field label="Nome fantasia" fieldKey="trade_name">
             <Input value={value.trade_name} maxLength={160} onChange={(e) => set("trade_name", e.target.value)} />
           </Field>
         )}
-        <Field label={pj ? "CNPJ" : "CPF"}>
+        <Field label={pj ? "CNPJ" : "CPF"} fieldKey="document">
           <Input value={value.document} onChange={(e) => set("document", maskDoc(e.target.value))} />
         </Field>
         {pj && (
-          <Field label="Inscrição estadual">
+          <Field label="Inscrição estadual" fieldKey="state_registration">
             <Input
               value={value.state_registration}
               maxLength={30}
@@ -121,41 +123,41 @@ export function ClientForm({
             />
           </Field>
         )}
-        <Field label={pj ? "Responsável / contato" : "Contato alternativo"}>
+        <Field label={pj ? "Responsável / contato" : "Contato alternativo"} fieldKey="contact_person">
           <Input
             value={value.contact_person}
             maxLength={120}
             onChange={(e) => set("contact_person", e.target.value)}
           />
         </Field>
-        <Field label="Telefone">
+        <Field label="Telefone" fieldKey="phone">
           <Input value={value.phone} onChange={(e) => set("phone", maskPhone(e.target.value))} />
         </Field>
-        <Field label="WhatsApp">
+        <Field label="WhatsApp" fieldKey="whatsapp">
           <Input value={value.whatsapp} onChange={(e) => set("whatsapp", maskPhone(e.target.value))} />
         </Field>
-        <Field label="E-mail">
+        <Field label="E-mail" fieldKey="email">
           <Input value={value.email} maxLength={160} onChange={(e) => set("email", e.target.value)} />
         </Field>
-        <Field label="CEP">
+        <Field label="CEP" fieldKey="zip_code">
           <CepInput value={value.zip_code} onChange={(v) => set("zip_code", v)} onAddress={(address) => onChange({ ...value, ...address, address: address.address || value.address, district: address.district || value.district })} />
         </Field>
-        <Field label="Endereço">
+        <Field label="Endereço" fieldKey="address">
           <Input value={value.address} maxLength={160} onChange={(e) => set("address", e.target.value)} />
         </Field>
-        <Field label="Número">
+        <Field label="Número" fieldKey="number">
           <Input value={value.number} maxLength={12} onChange={(e) => set("number", e.target.value)} />
         </Field>
-        <Field label="Complemento">
+        <Field label="Complemento" fieldKey="complement">
           <Input value={value.complement} maxLength={80} onChange={(e) => set("complement", e.target.value)} />
         </Field>
-        <Field label="Bairro">
+        <Field label="Bairro" fieldKey="district">
           <Input value={value.district} maxLength={80} onChange={(e) => set("district", e.target.value)} />
         </Field>
-        <Field label="Cidade">
+        <Field label="Cidade" fieldKey="city">
           <Input value={value.city} maxLength={80} onChange={(e) => set("city", e.target.value)} />
         </Field>
-        <Field label="UF">
+        <Field label="UF" fieldKey="state">
           <Input
             value={value.state}
             maxLength={2}
@@ -163,7 +165,7 @@ export function ClientForm({
           />
         </Field>
       </div>
-      <Field label="Observações">
+      <Field label="Observações" fieldKey="notes">
         <Textarea
           value={value.notes}
           rows={3}
@@ -176,17 +178,12 @@ export function ClientForm({
   );
 }
 
-export function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-xs uppercase tracking-wide text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
-}
+export function Field(props: { label: string; fieldKey?: string; children: React.ReactNode }) { return <ConfigurableField {...props}/>; }
 
 function ClientsPage() {
   const qc = useQueryClient();
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("clients");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(empty);
@@ -252,7 +249,7 @@ function ClientsPage() {
                 <Button variant="ghost" onClick={() => setOpen(false)}>
                   Cancelar
                 </Button>
-                <Button onClick={() => create.mutate()} disabled={create.isPending}>
+                <Button onClick={() => create.mutate()} disabled={create.isPending || !access.can("clients", "create")}>
                   Salvar cliente
                 </Button>
               </DialogFooter>
@@ -272,14 +269,15 @@ function ClientsPage() {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      <ConfiguredList module="clients" records={filtered} actions={row => <><Button asChild size="sm" variant="outline"><Link to="/clientes/$id" params={{id: row.id}}>Abrir ficha</Link></Button><DeleteButton table="clients" id={row.id} what="Cliente" invalidate={["clients"]}/></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState
           title="Nenhum cliente encontrado"
           description="Cadastre o primeiro cliente para começar a emitir orçamentos e ordens de serviço."
         />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((c: any) => (
+          {configured.map((c: any) => (
             <div key={c.id} className="surface-panel flex flex-col gap-3 p-4">
               <div>
                 <span className="kpi-label">{c.kind === "pj" ? "Pessoa jurídica" : "Pessoa física"}</span>
@@ -317,6 +315,7 @@ function ClientsPage() {
           ))}
         </div>
       )}
+      </>}</ConfiguredList>
     </div>
   );
 }

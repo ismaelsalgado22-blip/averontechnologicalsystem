@@ -22,7 +22,7 @@ export function ConfiguredList<T extends Record<string, any>>({ module, records,
     const value = recordValue(row, key);
     if (value == null || value === '') return '—';
     if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
-    if (['total','amount','price','cost','labor_price','discount','travel_fee'].includes(key)) return brl(value);
+    if (['total','amount','price','cost','labor_price','discount','travel_fee'].includes(key)) return brl(Number(value));
     if (key === 'scheduled_at') return dateTimeBR(String(value));
     if (key.includes('date') || key === 'valid_until') return dateBR(String(value));
     return String(value);

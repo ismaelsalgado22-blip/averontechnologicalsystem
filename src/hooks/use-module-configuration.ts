@@ -21,7 +21,7 @@ export function useSaveModuleConfiguration(module: BusinessModule) {
   const { user } = useSession(); const qc = useQueryClient();
   return useMutation({ mutationFn: async (configuration: ModuleConfiguration) => {
     if (!user) throw new Error('Entre novamente');
-    const { error } = await supabase.from('module_settings').upsert({ owner_id: user.id, module, fields: configuration.fields as Json, list_preferences: configuration.list_preferences as Json, pdf_preferences: configuration.pdf_preferences as Json }).select('module').single();
+    const { error } = await supabase.from('module_settings').upsert({ owner_id: user.id, module, fields: configuration.fields as NonNullable<Json>, list_preferences: configuration.list_preferences as NonNullable<Json>, pdf_preferences: configuration.pdf_preferences as NonNullable<Json> }).select('module').single();
     if (error) throw error;
   }, onSuccess: () => { qc.invalidateQueries({ queryKey: ['module_settings'] }); toast.success('Configuração salva'); }, onError: e => toast.error(e.message) });
 }

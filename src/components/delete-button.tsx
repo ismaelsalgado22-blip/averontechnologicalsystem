@@ -4,6 +4,8 @@ import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { useModuleAccess } from '@/hooks/use-module-configuration';
+import type { BusinessModule } from '@/lib/module-catalog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +40,8 @@ export function DeleteButton({
 }: Props) {
   const [open, setOpen] = useState(false);
   const qc = useQueryClient();
+  const access = useModuleAccess();
+  const module = (table === 'guest_appointments' ? 'appointments' : table) as BusinessModule;
 
   const remove = useMutation({
     mutationFn: async () => {
@@ -64,6 +68,7 @@ export function DeleteButton({
   return (
     <>
       <Button
+        disabled={!access.can(module, 'delete')}
         size={withLabel ? "sm" : size}
         variant={withLabel ? "outline" : "ghost"}
         title={`Excluir ${what.toLowerCase()}`}

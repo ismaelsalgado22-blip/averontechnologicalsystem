@@ -1,3 +1,7 @@
+import { useModuleFields } from "@/hooks/use-module-fields";
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
+import { CustomFields, CustomValues } from "@/components/custom-fields";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,6 +63,7 @@ const emptyForm = {
   compressor_current: "",
   temperatures: "",
   tests: "",
+  other_tests: "",
   notes: "",
   status: "aberta",
 };
@@ -67,6 +72,11 @@ type Item = { id?: string; description: string; quantity: string; unit_price: st
 
 function OrdersPage() {
   const qc = useQueryClient();
+  const { data: customFields } = useModuleFields("work_orders");
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("work_orders");
+  const [customValues, setCustomValues] = useState<Record<string,string>>({});
+
   const { data: company } = useCompany();
   const pdf = usePdfViewer();
   const [q, setQ] = useState("");
@@ -112,6 +122,7 @@ function OrdersPage() {
     mutationFn: async () => {
       if (!form.client_id) throw new Error("Selecione o cliente");
       const payload: any = {
+        custom_values: customValues,
         client_id: form.client_id,
         equipment_id: form.equipment_id || null,
         service_date: form.service_date,
@@ -127,6 +138,7 @@ function OrdersPage() {
         compressor_current: form.compressor_current || null,
         temperatures: form.temperatures || null,
         tests: form.tests || null,
+        other_tests: form.other_tests || null,
         notes: form.notes || null,
         status: form.status,
         photos_before: before,
@@ -168,7 +180,7 @@ function OrdersPage() {
   });
 
   const reset = () => {
-    setForm(emptyForm);
+    setForm(emptyForm); setCustomValues({});
     setItems([]);
     setManualTotal("");
     setBefore([]);
@@ -179,12 +191,16 @@ function OrdersPage() {
   };
 
   const buildPdf = async (order: any) => {
-    const { data: oItems } = await supabase.from("work_order_items").select("*").eq("work_order_id", order.id);
-    const { data: client } = await supabase.from("clients").select("*").eq("id", order.client_id).maybeSingle();
+    const { data: oItems, error: itemsError } = await supabase.from("work_order_items").select("*").eq("work_order_id", order.id);
+    if (itemsError) throw itemsError;
+    const { data: client, error: clientError } = await supabase.from("clients").select("*").eq("id", order.client_id).maybeSingle();
+    if (clientError) throw clientError;
     const eq = order.equipment_id
       ? (await supabase.from("equipment").select("*").eq("id", order.equipment_id).maybeSingle()).data
       : null;
     return await workOrderPdf({
+      configuration: moduleConfiguration,
+      customFields: customFields ?? [],
       company: company ?? FALLBACK_COMPANY,
       logo: await companyLogo(company),
       order,
@@ -229,6 +245,7 @@ function OrdersPage() {
       compressor_current: o.compressor_current ?? "",
       temperatures: o.temperatures ?? "",
       tests: o.tests ?? "",
+      other_tests: o.other_tests ?? "",
       notes: o.notes ?? "",
       status: o.status,
     });
@@ -255,6 +272,7 @@ function OrdersPage() {
           })),
         );
       });
+    setCustomValues(o.custom_values ?? {});
     setEditId(o.id);
     setOpen(true);
   };
@@ -265,7 +283,7 @@ function OrdersPage() {
         title="Ordens de serviço"
         description="Registro técnico completo do atendimento, com fotos e assinatura do cliente."
         actions={
-          <Button
+          <Button disabled={!access.can("work_orders", "create")}
             onClick={() => {
               reset();
               setOpen(true);
@@ -303,11 +321,12 @@ function OrdersPage() {
         </Select>
       </div>
 
-      {filtered.length === 0 ? (
+      <ConfiguredList module="work_orders" records={filtered} actions={row => <><Button size="sm" variant="outline" disabled={!access.can("work_orders", "edit")} onClick={() => openEdit(row)}>Editar</Button><Button size="sm" variant="outline" onClick={() => downloadPdf(row)}>PDF</Button><DeleteButton table="work_orders" id={row.id} what="Registro" invalidate={["work_orders"]}/></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState title="Nenhuma ordem de serviço" description="Abra a primeira OS para registrar um atendimento." />
       ) : (
         <div className="space-y-3">
-          {filtered.map((o: any) => (
+          {configured.map((o: any) => (
             <div key={o.id} className="surface-panel p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -315,7 +334,7 @@ function OrdersPage() {
                     <span className="font-display text-base font-bold">{o.number}</span>
                     <StatusPill label={WO_STATUS[o.status]?.label ?? o.status} tone={WO_STATUS[o.status]?.tone ?? ""} />
                   </div>
-                  <p className="text-sm font-semibold">{o.clients?.name}</p>
+                  <p className="text-sm font-semibold">{o.clients?.name}</p><CustomValues module="work_orders" values={o.custom_values}/>
                   <p className="text-xs text-muted-foreground">
                     {dateBR(o.service_date)}
                     {o.service_time ? ` às ${o.service_time}` : ""}
@@ -375,6 +394,7 @@ function OrdersPage() {
           ))}
         </div>
       )}
+      </>}</ConfiguredList>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
@@ -383,7 +403,7 @@ function OrdersPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Cliente *">
+              <Field label="Cliente *" fieldKey="client_id">
                 <Select
                   value={form.client_id}
                   onValueChange={(v) => setForm((f) => ({ ...f, client_id: v, equipment_id: "" }))}
@@ -400,7 +420,7 @@ function OrdersPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Equipamento">
+              <Field label="Equipamento" fieldKey="equipment_id">
                 <Select value={form.equipment_id ?? ""} onValueChange={(v) => set("equipment_id", v)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione" />
@@ -414,13 +434,13 @@ function OrdersPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Data">
+              <Field label="Data" fieldKey="service_date">
                 <Input type="date" value={form.service_date} onChange={(e) => set("service_date", e.target.value)} />
               </Field>
-              <Field label="Horário">
+              <Field label="Horário" fieldKey="service_time">
                 <Input type="time" value={form.service_time} onChange={(e) => set("service_time", e.target.value)} />
               </Field>
-              <Field label="Tipo de atendimento">
+              <Field label="Tipo de atendimento" fieldKey="service_type">
                 <Select value={form.service_type ?? ""} onValueChange={(v) => set("service_type", v)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -434,14 +454,14 @@ function OrdersPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Técnico responsável">
+              <Field label="Técnico responsável" fieldKey="technician_name">
                 <Input
                   value={form.technician_name}
                   maxLength={120}
                   onChange={(e) => set("technician_name", e.target.value)}
                 />
               </Field>
-              <Field label="Status">
+              <Field label="Status" fieldKey="status">
                 <Select value={form.status ?? ""} onValueChange={(v) => set("status", v)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -458,7 +478,7 @@ function OrdersPage() {
             </div>
 
             <div className="grid gap-3">
-              <Field label="Problema relatado">
+              <Field label="Problema relatado" fieldKey="reported_problem">
                 <Textarea
                   value={form.reported_problem}
                   rows={2}
@@ -466,10 +486,10 @@ function OrdersPage() {
                   onChange={(e) => set("reported_problem", e.target.value)}
                 />
               </Field>
-              <Field label="Diagnóstico técnico">
+              <Field label="Diagnóstico técnico" fieldKey="diagnosis">
                 <Textarea value={form.diagnosis} rows={2} maxLength={1200} onChange={(e) => set("diagnosis", e.target.value)} />
               </Field>
-              <Field label="Serviço executado">
+              <Field label="Serviço executado" fieldKey="executed_service">
                 <Textarea
                   value={form.executed_service}
                   rows={2}
@@ -480,30 +500,31 @@ function OrdersPage() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Gás utilizado">
+              <Field label="Gás utilizado" fieldKey="refrigerant">
                 <Input value={form.refrigerant} maxLength={40} onChange={(e) => set("refrigerant", e.target.value)} />
               </Field>
-              <Field label="Quantidade de gás">
+              <Field label="Quantidade de gás" fieldKey="refrigerant_amount">
                 <Input
                   value={form.refrigerant_amount}
                   maxLength={40}
                   onChange={(e) => set("refrigerant_amount", e.target.value)}
                 />
               </Field>
-              <Field label="Pressões (alta/baixa)">
+              <Field label="Pressões (alta/baixa)" fieldKey="pressures">
                 <Input value={form.pressures} maxLength={60} onChange={(e) => set("pressures", e.target.value)} />
               </Field>
-              <Field label="Amperagem do compressor">
+              <Field label="Amperagem do compressor" fieldKey="compressor_current">
                 <Input
                   value={form.compressor_current}
                   maxLength={40}
                   onChange={(e) => set("compressor_current", e.target.value)}
                 />
               </Field>
-              <Field label="Temperaturas">
+              <Field label="Temperaturas" fieldKey="temperatures">
                 <Input value={form.temperatures} maxLength={80} onChange={(e) => set("temperatures", e.target.value)} />
               </Field>
-              <Field label="Testes realizados">
+              <Field label="Outros testes" fieldKey="other_tests"><Input value={form.other_tests} onChange={e => set("other_tests", e.target.value)} maxLength={1200}/></Field>
+              <Field label="Testes realizados" fieldKey="tests">
                 <Input value={form.tests} maxLength={120} onChange={(e) => set("tests", e.target.value)} />
               </Field>
             </div>
@@ -601,17 +622,18 @@ function OrdersPage() {
               <PhotoUpload label="Fotos depois" folder="os/depois" paths={after} onChange={setAfter} />
             </div>
 
-            <Field label="Observações">
+            <Field label="Observações" fieldKey="notes">
               <Textarea value={form.notes} rows={2} maxLength={800} onChange={(e) => set("notes", e.target.value)} />
             </Field>
 
             <SignaturePad value={signature} onChange={setSignature} />
           </div>
+          <CustomFields module="work_orders" values={customValues} onChange={setCustomValues}/>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button onClick={() => save.mutate()} disabled={save.isPending || !access.can("work_orders", editId ? "edit" : "create")}>
               Salvar ordem
             </Button>
           </DialogFooter>

@@ -26,6 +26,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { AlertsBell } from "@/components/alerts-bell";
 import { SubscriptionGate } from "@/components/subscription-gate";
 import { cn } from "@/lib/utils";
+import { ModuleBoundary } from '@/components/module-boundary';
+import { useModuleAccess } from '@/hooks/use-module-configuration';
+import { moduleFromPath } from '@/lib/module-catalog';
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: Gauge },
@@ -54,6 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { data } = useProfile();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const access = useModuleAccess();
 
   const signOut = async () => {
     await queryClient.cancelQueries();
@@ -65,6 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = (
     <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto scroll-thin px-3 py-4">
       {NAV.map((item) => {
+        if (!access.can(moduleFromPath(item.to), 'view')) return null;
         const active = pathname === item.to || pathname.startsWith(`${item.to}/`);
         return (
           <Link
@@ -163,7 +168,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {headerActions}
         </header>
         <div className="sticky top-0 z-30 hidden justify-end border-b border-border bg-background/85 px-6 py-2 backdrop-blur lg:flex">{headerActions}</div>
-        <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8"><ModuleBoundary>{children}</ModuleBoundary></main>
       </div>
     </div></SubscriptionGate>
   );

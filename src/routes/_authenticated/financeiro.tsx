@@ -1,3 +1,6 @@
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
+import { CustomFields, CustomValues } from "@/components/custom-fields";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,6 +52,10 @@ const emptyForm = {
 
 function FinancePage() {
   const qc = useQueryClient();
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("payments");
+  const [customValues, setCustomValues] = useState<Record<string,string>>({});
+
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState("todos");
   const [editId, setEditId] = useState<string | null>(null);
@@ -82,6 +89,7 @@ function FinancePage() {
       if (!form.client_id) throw new Error("Selecione o cliente");
       if (num(form.amount) <= 0) throw new Error("Informe o valor a receber");
       const payload = {
+        custom_values: customValues,
         client_id: form.client_id,
         work_order_id: form.work_order_id || null,
         description: form.description || null,
@@ -102,7 +110,7 @@ function FinancePage() {
     onSuccess: () => {
       toast.success(editId ? "Lançamento atualizado" : "Lançamento criado");
       setOpen(false);
-      setForm(emptyForm);
+      setForm(emptyForm); setCustomValues({});
       setEditId(null);
       setPaidAt(null);
       qc.invalidateQueries({ queryKey: ["payments"] });
@@ -155,6 +163,7 @@ function FinancePage() {
       notes: payment.notes ?? "",
     });
     setPaidAt(payment.paid_at ?? null);
+    setCustomValues(payment.custom_values ?? {});
     setEditId(payment.id);
     setOpen(true);
   };
@@ -165,9 +174,9 @@ function FinancePage() {
         title="Financeiro"
         description="Contas a receber por cliente, formas de pagamento e inadimplência."
         actions={
-          <Button
+          <Button disabled={!access.can("payments", "create")}
             onClick={() => {
-              setForm(emptyForm);
+              setForm(emptyForm); setCustomValues({});
               setEditId(null);
               setPaidAt(null);
               setOpen(true);
@@ -208,7 +217,8 @@ function FinancePage() {
         </SelectContent>
       </Select>
 
-      {filtered.length === 0 ? (
+      <ConfiguredList module="payments" records={filtered} actions={row => <><Button size="sm" variant="outline" disabled={!access.can("payments", "edit")} onClick={() => openEdit(row)}>Editar</Button><DeleteButton table="payments" id={row.id} what="Registro" invalidate={["payments"]}/></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState title="Nenhum lançamento" description="Registre os recebimentos dos serviços realizados." />
       ) : (
         <div className="surface-panel overflow-x-auto">
@@ -225,14 +235,14 @@ function FinancePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filtered.map((p: any) => {
+              {configured.map((p: any) => {
                 const late = p.status !== "pago" && p.status !== "cancelado" && p.due_date < today();
                 const st = late ? PAY_STATUS["vencido"] : PAY_STATUS[p.status];
                 return (
                   <tr key={p.id}>
                     <td className="px-4 py-3 font-semibold">{p.clients?.name}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {p.description ?? "—"}
+                      {p.description ?? "—"}<CustomValues module="payments" values={p.custom_values}/>
                       {p.work_orders?.number ? ` (${p.work_orders.number})` : ""}
                     </td>
                     <td className="px-4 py-3">{dateBR(p.due_date)}</td>
@@ -272,6 +282,7 @@ function FinancePage() {
           </table>
         </div>
       )}
+      </>}</ConfiguredList>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl">
@@ -280,7 +291,7 @@ function FinancePage() {
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Cliente *">
+              <Field label="Cliente *" fieldKey="client_id">
                 <Select
                   value={form.client_id}
                   onValueChange={(v) => setForm((f) => ({ ...f, client_id: v, work_order_id: "" }))}
@@ -297,7 +308,7 @@ function FinancePage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Ordem de serviço">
+              <Field label="Ordem de serviço" fieldKey="work_order_id">
                 <Select
                   value={form.work_order_id}
                   onValueChange={(v) => {
@@ -322,13 +333,13 @@ function FinancePage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Valor (R$)">
+              <Field label="Valor (R$)" fieldKey="amount">
                 <Input inputMode="decimal" value={form.amount} onChange={(e) => set("amount", e.target.value)} />
               </Field>
-              <Field label="Vencimento">
+              <Field label="Vencimento" fieldKey="due_date">
                 <Input type="date" value={form.due_date} onChange={(e) => set("due_date", e.target.value)} />
               </Field>
-              <Field label="Forma de pagamento">
+              <Field label="Forma de pagamento" fieldKey="method">
                 <Select value={form.method ?? ""} onValueChange={(v) => set("method", v)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -342,14 +353,14 @@ function FinancePage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Parcelas">
+              <Field label="Parcelas" fieldKey="installments">
                 <Input
                   inputMode="numeric"
                   value={form.installments}
                   onChange={(e) => set("installments", e.target.value)}
                 />
               </Field>
-              <Field label="Status">
+              <Field label="Status" fieldKey="status">
                 <Select value={form.status ?? ""} onValueChange={(v) => set("status", v)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -363,19 +374,20 @@ function FinancePage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Descrição">
+              <Field label="Descrição" fieldKey="description">
                 <Input value={form.description} maxLength={160} onChange={(e) => set("description", e.target.value)} />
               </Field>
             </div>
-            <Field label="Observações">
+            <Field label="Observações" fieldKey="notes">
               <Textarea value={form.notes} rows={2} maxLength={600} onChange={(e) => set("notes", e.target.value)} />
             </Field>
           </div>
+          <CustomFields module="payments" values={customValues} onChange={setCustomValues}/>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button onClick={() => save.mutate()} disabled={save.isPending || !access.can("payments", editId ? "edit" : "create")}>
               {editId ? "Salvar alterações" : "Salvar lançamento"}
             </Button>
           </DialogFooter>

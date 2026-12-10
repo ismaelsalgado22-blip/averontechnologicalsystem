@@ -12,7 +12,7 @@ import { useProfile } from "@/hooks/use-auth";
 import { removeFile, signedUrl, uploadFile } from "@/lib/storage";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { NotificationPreferences } from "@/components/notification-preferences";
-import { ModuleFieldSettings } from '@/components/module-field-settings';
+import { ModuleSettingsPanel } from '@/components/module-settings-panel';
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({
@@ -144,7 +144,7 @@ function SettingsPage() {
       )}
 
       <NotificationPreferences />
-      <ModuleFieldSettings />
+      <ModuleSettingsPanel />
 
       <div className="surface-panel space-y-4 p-5">
         <h2 className="font-display text-base font-semibold">Logomarca da empresa</h2>

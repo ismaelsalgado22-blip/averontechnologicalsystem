@@ -1,4 +1,10 @@
 import type { ReactNode } from "react";
+import { useState } from 'react';
+import { Settings2 } from 'lucide-react';
+import { useCurrentModule } from '@/hooks/use-module-configuration';
+import { ModuleSettingsPanel } from '@/components/module-settings-panel';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export function PageHeader({
   title,
@@ -9,13 +15,15 @@ export function PageHeader({
   description?: string;
   actions?: ReactNode;
 }) {
+  const module = useCurrentModule();
+  const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      <div className="flex flex-wrap items-center gap-2">{module && <><Button variant="outline" size="icon" title="Configurar módulo" aria-label="Configurar módulo" onClick={() => setOpen(true)}><Settings2/></Button><Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-4xl"><DialogHeader><DialogTitle>Configurar módulo</DialogTitle></DialogHeader>{open && <ModuleSettingsPanel initialModule={module}/>}</DialogContent></Dialog></>}{actions}</div>
     </div>
   );
 }

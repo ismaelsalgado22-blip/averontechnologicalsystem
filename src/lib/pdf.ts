@@ -1,6 +1,9 @@
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import { brl, dateBR } from "./format";
+import type { ModuleConfiguration } from './module-configuration';
+import type { BusinessModule } from './module-catalog';
+import { pdfField, pdfSectionVisible } from './pdf-configuration';
 import { filledPairs, reportClientPairs } from './report-content';
 
 export type Company = {
@@ -27,6 +30,11 @@ const GRAY: [number, number, number] = [90, 100, 115];
 const M = 14;
 
 type Doc = jsPDF;
+type PdfOptions = { configuration?: ModuleConfiguration | undefined; customFields?: { id:string; label:string; visible:boolean; pdf_visible?: boolean }[] | undefined };
+const configurations = new WeakMap<Doc, { module: BusinessModule; configuration: ModuleConfiguration | undefined; hidden: boolean }>();
+function fieldFor(doc: Doc, label: string) { const ctx = configurations.get(doc); return ctx ? pdfField(ctx.module, label, ctx.configuration) : { visible: true, label }; }
+function additional(doc: Doc, y: number, record: any, options: PdfOptions) { const fields = (options.customFields ?? []).filter(f => f.visible && f.pdf_visible !== false); const rows = filledPairs(fields.map(f => [f.label, record.custom_values?.[f.id]])); if (!rows.length) return y; y = sectionTitle(doc, y, 'Informações adicionais'); return pair(doc, y, rows); }
+
 const contexts = new WeakMap<Doc, { company: Company; title: string; subtitle: string; logo: string | undefined }>();
 function bottom(doc: Doc) { return doc.internal.pageSize.getHeight() - 24; }
 function nextPage(doc: Doc) {
@@ -119,6 +127,8 @@ function deliver(doc: Doc, filename: string): PdfResult {
 
 
 function sectionTitle(doc: Doc, y: number, text: string) {
+  const ctx = configurations.get(doc);
+  if (ctx) { ctx.hidden = !pdfSectionVisible(ctx.configuration, text); if (ctx.hidden) return y; }
   y = space(doc, y, 22);
   const w = doc.internal.pageSize.getWidth();
   doc.setFillColor(...NAVY);
@@ -133,6 +143,8 @@ function sectionTitle(doc: Doc, y: number, text: string) {
 }
 
 function pair(doc: Doc, y: number, items: [string, string][], cols = 2) {
+  if (configurations.get(doc)?.hidden) return y;
+  items = filledPairs(items.filter(([label]) => fieldFor(doc,label).visible).map(([label,value]) => [fieldFor(doc,label).label,value]));
   const colW = (doc.internal.pageSize.getWidth() - M * 2) / cols;
   for (let i = 0; i < items.length; i += cols) {
     const row = items.slice(i, i + cols);
@@ -149,7 +161,9 @@ function pair(doc: Doc, y: number, items: [string, string][], cols = 2) {
   doc.setFont('helvetica','normal'); return y;
 }
 function block(doc: Doc, y: number, label: string, text?: string | null) {
-  if (!text) return y;
+  const ctx = configurations.get(doc); const field = fieldFor(doc, label);
+  if (ctx?.hidden || !field.visible || !text?.trim()) return y;
+  label = field.label;
   doc.setFont('helvetica','normal'); doc.setFontSize(9);
   const lines = doc.splitTextToSize(text, doc.internal.pageSize.getWidth() - M * 2) as string[];
   let offset = 0;
@@ -162,6 +176,7 @@ function block(doc: Doc, y: number, label: string, text?: string | null) {
   return y;
 }
 function itemsTable(doc: Doc,y: number,rows: {description:string;quantity:number;unit_price:number;total:number}[]) {
+  if (configurations.get(doc)?.hidden) return y;
   const w = doc.internal.pageSize.getWidth()-M*2; const xq=M+w*.6,xu=M+w*.72,xt=M+w;
   const tableHead = () => { y=space(doc,y,18); doc.setFillColor(235,240,248); doc.rect(M,y,w,7,'F'); doc.setFontSize(8); doc.setFont('helvetica','bold'); doc.text('DESCRIÇÃO',M+2,y+4.8); doc.text('QTD',xq,y+4.8); doc.text('V. UNIT.',xu,y+4.8); doc.text('TOTAL',xt-2,y+4.8,{align:'right'}); doc.setFont('helvetica','normal'); y+=7; };
   tableHead();
@@ -171,6 +186,7 @@ function itemsTable(doc: Doc,y: number,rows: {description:string;quantity:number
 }
 
 function totalsBox(doc: Doc, y: number, lines: [string, string][], highlight: [string, string]) {
+  const ctx = configurations.get(doc); if (ctx) { ctx.hidden = !pdfSectionVisible(ctx.configuration, 'Valores'); if (ctx.hidden) return y; }
   y = space(doc, y, lines.length * 5.5 + 20);
   const w = doc.internal.pageSize.getWidth() - M * 2;
   const boxW = w * 0.45;
@@ -217,7 +233,7 @@ const equipLines = (eq: any): [string, string][] =>
       ]
     : [];
 
-export async function budgetPdf(opts: {
+export async function budgetPdf(opts: PdfOptions & {
   company: Company;
   budget: any;
   items: any[];
@@ -228,6 +244,7 @@ export async function budgetPdf(opts: {
 }) {
   const { company, budget, items, client, equipment, logo } = opts;
   const doc = new jsPDF();
+  configurations.set(doc, { module: 'budgets', configuration: opts.configuration, hidden: false });
   let y = header(doc, company, "Orçamento", `${budget.number}  •  ${dateBR(budget.issue_date)}`, logo);
 
   y = sectionTitle(doc, y, "Dados do cliente");
@@ -267,9 +284,11 @@ export async function budgetPdf(opts: {
     ["Prazo de execução", budget.deadline ?? "—"],
     ["Validade do orçamento", dateBR(budget.valid_until)],
   ]);
-  y = block(doc, y, "Condições de pagamento", budget.payment_conditions ?? company.payment_conditions);
-  y = block(doc, y, "Observações", budget.notes ?? company.default_notes);
+  y = block(doc, y, "Condições de pagamento", budget.payment_conditions ?? opts.configuration?.pdf_preferences.payment ?? company.payment_conditions);
+  y = block(doc, y, "Observações", budget.notes ?? opts.configuration?.pdf_preferences.notes ?? company.default_notes);
 
+  y = additional(doc, y, budget, opts);
+  const context = configurations.get(doc); if (context) context.hidden = false;
   const h = doc.internal.pageSize.getHeight();
   const sy = space(doc, y + 8, 26);
   doc.setDrawColor(...GRAY);
@@ -283,7 +302,7 @@ export async function budgetPdf(opts: {
   return deliver(doc, `${budget.number || "documento"}.pdf`);
 }
 
-export async function workOrderPdf(opts: {
+export async function workOrderPdf(opts: PdfOptions & {
   company: Company;
   order: any;
   items: any[];
@@ -293,6 +312,7 @@ export async function workOrderPdf(opts: {
 }) {
   const { company, order, items, client, equipment, logo } = opts;
   const doc = new jsPDF();
+  configurations.set(doc, { module: 'work_orders', configuration: opts.configuration, hidden: false });
   let y = header(doc, company, "Ordem de Serviço", `${order.number}  •  ${dateBR(order.service_date)}`, logo);
 
   y = sectionTitle(doc, y, "Dados do cliente");
@@ -328,6 +348,7 @@ export async function workOrderPdf(opts: {
       ["Corrente do compressor", order.compressor_current ?? "—"],
       ["Temperaturas", order.temperatures ?? "—"],
       ["Testes realizados", order.tests ?? "—"],
+      ["Outros testes", order.other_tests ?? "—"],
     ],
     2,
   );
@@ -339,8 +360,10 @@ export async function workOrderPdf(opts: {
   }
 
   y = totalsBox(doc, y, [], ["TOTAL DO SERVIÇO", brl(order.total)]);
-  y = block(doc, y, "Observações", order.notes ?? company.default_notes);
+  y = block(doc, y, "Observações", order.notes ?? opts.configuration?.pdf_preferences.notes ?? company.default_notes);
 
+  y = additional(doc, y, order, opts);
+  const context = configurations.get(doc); if (context) context.hidden = false;
   const h = doc.internal.pageSize.getHeight();
   let sy = space(doc, y + 6, order.signature ? 38 : 20);
   if (order.signature) {
@@ -364,17 +387,17 @@ export async function workOrderPdf(opts: {
   return deliver(doc, `${order.number || "documento"}.pdf`);
 }
 
-export async function reportPdf(opts: {
+export async function reportPdf(opts: PdfOptions & {
   company: Company;
   report: any;
   client: any;
   equipment: any;
   logo?: string | undefined;
-  customFields?: { id:string; label:string; visible:boolean }[];
   clientCustomFields?: { id:string; label:string; visible:boolean }[];
 }) {
   const { company, report, client, equipment, logo } = opts;
   const doc = new jsPDF();
+  configurations.set(doc, { module: 'technical_reports', configuration: opts.configuration, hidden: false });
   let y = header(
     doc,
     company,
@@ -427,8 +450,10 @@ export async function reportPdf(opts: {
   y = block(doc, y, "Causa provável do problema", report.probable_cause);
   y = block(doc, y, "Recomendação técnica", report.recommendation);
   y = block(doc, y, "Serviço recomendado", report.recommended_service);
-  pairsSection('Informações adicionais', (opts.customFields ?? []).filter(f=>f.visible).map(f=>[f.label,report.custom_values?.[f.id]]));
+  pairsSection('Informações adicionais', (opts.customFields ?? []).filter(f=>f.visible && f.pdf_visible !== false).map(f=>[f.label,report.custom_values?.[f.id]]));
 
+  y = block(doc, y, 'Observações', opts.configuration?.pdf_preferences.notes);
+  const context = configurations.get(doc); if (context) context.hidden = false;
   const h = doc.internal.pageSize.getHeight();
   const sy = space(doc, y + 10, 18);
   doc.setDrawColor(...GRAY);
@@ -440,7 +465,7 @@ export async function reportPdf(opts: {
   return deliver(doc, `${report.number || "documento"}.pdf`);
 }
 
-export async function warrantyPdf(opts: {
+export async function warrantyPdf(opts: PdfOptions & {
   company: Company;
   warranty: any;
   client: any;
@@ -450,6 +475,7 @@ export async function warrantyPdf(opts: {
 }) {
   const { company, warranty, client, equipment, logo, validateUrl } = opts;
   const doc = new jsPDF();
+  configurations.set(doc, { module: 'warranties', configuration: opts.configuration, hidden: false });
   const w = doc.internal.pageSize.getWidth();
   let y = header(
     doc,
@@ -492,10 +518,12 @@ export async function warrantyPdf(opts: {
   ]);
 
   y = sectionTitle(doc, y, "Condições da garantia");
-  y = block(doc, y, "Condições", warranty.conditions ?? company.warranty_terms);
+  y = block(doc, y, "Condições", warranty.conditions ?? opts.configuration?.pdf_preferences.terms ?? company.warranty_terms);
   y = block(doc, y, "Exclusões", warranty.exclusions);
-  y = block(doc, y, "Observações", warranty.notes);
+  y = block(doc, y, "Observações", warranty.notes ?? opts.configuration?.pdf_preferences.notes);
 
+  y = additional(doc, y, warranty, opts);
+  const context = configurations.get(doc); if (context) context.hidden = false;
   try {
     const qr = await QRCode.toDataURL(validateUrl, { margin: 1, width: 240 });
     const h = doc.internal.pageSize.getHeight();

@@ -1,3 +1,7 @@
+import { useModuleFields } from "@/hooks/use-module-fields";
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
+import { CustomFields, CustomValues } from "@/components/custom-fields";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,6 +67,11 @@ const emptyForm = {
 
 function BudgetsPage() {
   const qc = useQueryClient();
+  const { data: customFields } = useModuleFields("budgets");
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("budgets");
+  const [customValues, setCustomValues] = useState<Record<string,string>>({});
+
   const { data: company } = useCompany();
   const pdf = usePdfViewer();
   const [manualTotal, setManualTotal] = useState("");
@@ -118,7 +127,7 @@ function BudgetsPage() {
       if (!items.length) throw new Error("Adicione pelo menos um item ao orçamento");
       const { data, error } = await supabase.rpc('save_budget', {
         ...(editId ? { budget_id: editId } : {}),
-        payload: { client_id: form.client_id, equipment_id: form.equipment_id || null, issue_date: form.issue_date, valid_until: form.valid_until || null, problem_description: form.problem_description || null, discount: num(form.discount), travel_fee: num(form.travel_fee), labor_total: laborTotal, items_total: itemsTotal, total, payment_conditions: form.payment_conditions || null, deadline: form.deadline || null, notes: form.notes || null },
+        payload: { custom_values: customValues, client_id: form.client_id, equipment_id: form.equipment_id || null, issue_date: form.issue_date, valid_until: form.valid_until || null, problem_description: form.problem_description || null, discount: num(form.discount), travel_fee: num(form.travel_fee), labor_total: laborTotal, items_total: itemsTotal, total, payment_conditions: form.payment_conditions || null, deadline: form.deadline || null, notes: form.notes || null },
         items: items.map(i => ({ kind: i.kind, description: i.description, quantity: num(i.quantity), unit_price: num(i.unit_price), product_id: i.product_id || null, service_id: i.service_id || null })),
       });
       if (error) throw error;
@@ -127,7 +136,7 @@ function BudgetsPage() {
     onSuccess: () => {
       toast.success(editId ? "Orçamento atualizado" : "Orçamento criado");
       setOpen(false);
-      setForm(emptyForm);
+      setForm(emptyForm); setCustomValues({});
       setItems([]);
       setManualTotal("");
       setEditId(null);
@@ -161,12 +170,16 @@ function BudgetsPage() {
   });
 
   const buildPdf = async (budget: any) => {
-    const { data: bItems } = await supabase.from("budget_items").select("*").eq("budget_id", budget.id);
-    const { data: client } = await supabase.from("clients").select("*").eq("id", budget.client_id).maybeSingle();
+    const { data: bItems, error: itemsError } = await supabase.from("budget_items").select("*").eq("budget_id", budget.id);
+    if (itemsError) throw itemsError;
+    const { data: client, error: clientError } = await supabase.from("clients").select("*").eq("id", budget.client_id).maybeSingle();
+    if (clientError) throw clientError;
     const eq = budget.equipment_id
       ? (await supabase.from("equipment").select("*").eq("id", budget.equipment_id).maybeSingle()).data
       : null;
     return await budgetPdf({
+      configuration: moduleConfiguration,
+      customFields: customFields ?? [],
       company: company ?? FALLBACK_COMPANY,
       logo: await companyLogo(company),
       budget,
@@ -223,6 +236,7 @@ function BudgetsPage() {
     setItems(nextItems);
     const calculated = Math.max(0, nextItems.reduce((sum, item) => sum + num(item.quantity) * num(item.unit_price), 0) + num(budget.travel_fee) - num(budget.discount));
     setManualTotal(Math.abs(Number(budget.total) - calculated) > 0.005 ? String(budget.total) : "");
+    setCustomValues(budget.custom_values ?? {});
     setEditId(budget.id);
     setOpen(true);
   };
@@ -233,9 +247,9 @@ function BudgetsPage() {
         title="Orçamentos"
         description="Monte propostas com peças e mão de obra, envie por WhatsApp e converta em OS."
         actions={
-          <Button
+          <Button disabled={!access.can("budgets", "create")}
             onClick={() => {
-              setForm(emptyForm);
+              setForm(emptyForm); setCustomValues({});
               setItems([]);
               setManualTotal("");
               setEditId(null);
@@ -274,11 +288,12 @@ function BudgetsPage() {
         </Select>
       </div>
 
-      {filtered.length === 0 ? (
+      <ConfiguredList module="budgets" records={filtered} actions={row => <><Button size="sm" variant="outline" disabled={!access.can("budgets", "edit")} onClick={() => openEdit(row)}>Editar</Button><Button size="sm" variant="outline" onClick={() => downloadPdf(row)}>PDF</Button><DeleteButton table="budgets" id={row.id} what="Registro" invalidate={["budgets"]}/></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState title="Nenhum orçamento encontrado" description="Crie o primeiro orçamento para começar." />
       ) : (
         <div className="space-y-3">
-          {filtered.map((b: any) => (
+          {configured.map((b: any) => (
             <div key={b.id} className="surface-panel p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -286,7 +301,7 @@ function BudgetsPage() {
                     <span className="font-display text-base font-bold">{b.number}</span>
                     <StatusPill label={BUDGET_STATUS[b.status]?.label ?? b.status} tone={BUDGET_STATUS[b.status]?.tone ?? ""} />
                   </div>
-                  <p className="text-sm font-semibold">{b.clients?.name}</p>
+                  <p className="text-sm font-semibold">{b.clients?.name}</p><CustomValues module="budgets" values={b.custom_values}/>
                   <p className="text-xs text-muted-foreground">
                     Emitido {dateBR(b.issue_date)}
                     {b.valid_until ? ` • válido até ${dateBR(b.valid_until)}` : ""}
@@ -350,6 +365,7 @@ function BudgetsPage() {
           ))}
         </div>
       )}
+      </>}</ConfiguredList>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
@@ -358,7 +374,7 @@ function BudgetsPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Cliente *">
+              <Field label="Cliente *" fieldKey="client_id">
                 <Select value={form.client_id ?? ""} onValueChange={(v) => setForm((f) => ({ ...f, client_id: v, equipment_id: "" }))}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione" />
@@ -372,7 +388,7 @@ function BudgetsPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Equipamento">
+              <Field label="Equipamento" fieldKey="equipment_id">
                 <Select value={form.equipment_id ?? ""} onValueChange={(v) => set("equipment_id", v)}>
                   <SelectTrigger>
                     <SelectValue placeholder={clientEquip.length ? "Selecione" : "Nenhum equipamento do cliente"} />
@@ -386,14 +402,14 @@ function BudgetsPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Data de emissão">
+              <Field label="Data de emissão" fieldKey="issue_date">
                 <Input type="date" value={form.issue_date} onChange={(e) => set("issue_date", e.target.value)} />
               </Field>
-              <Field label="Validade">
+              <Field label="Validade" fieldKey="valid_until">
                 <Input type="date" value={form.valid_until} onChange={(e) => set("valid_until", e.target.value)} />
               </Field>
             </div>
-            <Field label="Problema relatado / escopo">
+            <Field label="Problema relatado / escopo" fieldKey="problem_description">
               <Textarea
                 value={form.problem_description}
                 rows={3}
@@ -521,10 +537,10 @@ function BudgetsPage() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-4">
-              <Field label="Taxa de deslocamento">
+              <Field label="Taxa de deslocamento" fieldKey="travel_fee">
                 <Input inputMode="decimal" value={form.travel_fee} onChange={(e) => set("travel_fee", e.target.value)} />
               </Field>
-              <Field label="Desconto">
+              <Field label="Desconto" fieldKey="discount">
                 <Input inputMode="decimal" value={form.discount} onChange={(e) => set("discount", e.target.value)} />
               </Field>
               <Field label="Valor total (manual)">
@@ -535,10 +551,10 @@ function BudgetsPage() {
                   onChange={(e) => setManualTotal(e.target.value)}
                 />
               </Field>
-              <Field label="Prazo de execução">
+              <Field label="Prazo de execução" fieldKey="deadline">
                 <Input value={form.deadline} maxLength={80} onChange={(e) => set("deadline", e.target.value)} />
               </Field>
-              <Field label="Condições de pagamento">
+              <Field label="Condições de pagamento" fieldKey="payment_conditions">
                 <Input
                   value={form.payment_conditions}
                   maxLength={140}
@@ -547,7 +563,7 @@ function BudgetsPage() {
               </Field>
             </div>
 
-            <Field label="Observações">
+            <Field label="Observações" fieldKey="notes">
               <Textarea value={form.notes} rows={2} maxLength={800} onChange={(e) => set("notes", e.target.value)} />
             </Field>
 
@@ -559,11 +575,12 @@ function BudgetsPage() {
               </span>
             </div>
           </div>
+          <CustomFields module="budgets" values={customValues} onChange={setCustomValues}/>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button onClick={() => save.mutate()} disabled={save.isPending || !access.can("budgets", editId ? "edit" : "create")}>
               {editId ? "Salvar alterações" : "Salvar orçamento"}
             </Button>
           </DialogFooter>

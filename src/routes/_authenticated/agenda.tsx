@@ -1,3 +1,6 @@
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
+import { CustomFields, CustomValues } from "@/components/custom-fields";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,6 +68,10 @@ const emptyForm = {
 
 function SchedulePage() {
   const qc = useQueryClient();
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("appointments");
+  const [customValues, setCustomValues] = useState<Record<string,string>>({});
+
   const [filter, setFilter] = useState("todos");
   const [dateFilter, setDateFilter] = useState("");
   const [open, setOpen] = useState(false);
@@ -105,6 +112,7 @@ function SchedulePage() {
       const scheduled = new Date(`${form.date}T${form.time || "09:00"}:00`);
       if (Number.isNaN(scheduled.getTime())) throw new Error("Informe uma data e horário válidos");
       const common = {
+        custom_values: customValues,
         title: form.title.trim() || "Visita técnica",
         technician_name: form.technician_name || null,
         scheduled_at: scheduled.toISOString(),
@@ -128,7 +136,7 @@ function SchedulePage() {
     onSuccess: () => {
       toast.success(editingId ? "Agendamento atualizado" : "Atendimento agendado");
       setOpen(false);
-      setForm(emptyForm);
+      setForm(emptyForm); setCustomValues({});
       setEditingId(null);
       qc.invalidateQueries({ queryKey: ["appointments"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -166,9 +174,9 @@ function SchedulePage() {
         title="Agenda"
         description="Visitas técnicas e manutenções preventivas, com confirmação por WhatsApp."
         actions={
-          <Button
+          <Button disabled={!access.can("appointments", "create")}
             onClick={() => {
-              setForm(emptyForm);
+              setForm(emptyForm); setCustomValues({});
               setEditingId(null);
               setSource("appointments");
               setOpen(true);
@@ -181,18 +189,26 @@ function SchedulePage() {
       />
 
       <div className="flex flex-wrap gap-2"><Input aria-label="Filtrar por data" type="date" className="w-auto" value={dateFilter} onChange={e => setDateFilter(e.target.value)}/>{dateFilter && <Button variant="ghost" onClick={() => setDateFilter("")}>Todas as datas</Button>}<Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-44" aria-label="Filtrar por status"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="todos">Todos os status</SelectItem>{Object.entries(STATUS).map(([key,v]) => <SelectItem key={key} value={key}>{v.label}</SelectItem>)}</SelectContent></Select></div>
-      {groups.length === 0 ? (
+      <ConfiguredList module="appointments" records={groups.flatMap(([, list]) => list)} actions={row => <><Button variant="outline" size="sm" onClick={() => {
+                        const local = new Date(row.scheduled_at);
+                        const pad = (n: number) => String(n).padStart(2, "0");
+                        setSource(row.source);
+                        setEditingId(row.id); setCustomValues(row.custom_values ?? {});
+                        setForm({ ...emptyForm, client_id: row.client_id ?? "", equipment_id: row.equipment_id ?? "", title: row.title, technician_name: row.technician_name ?? "", date: `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`, time: `${pad(local.getHours())}:${pad(local.getMinutes())}`, duration_minutes: String(row.duration_minutes), address: row.address ?? "", status: row.status, reported_problem: row.reported_problem ?? "", contact_name: row.contact_name ?? "", contact_phone: row.contact_phone ?? "", notes: row.notes ?? "" });
+                        setOpen(true);
+                      }}><Pencil className="size-4" />Editar</Button><DeleteButton table={row.source} id={row.id} what="Agendamento" invalidate={["appointments"]}/></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState title="Agenda vazia" description="Agende a primeira visita técnica." />
       ) : (
         <div className="space-y-5">
-          {groups.map(([day, list]) => (
+          {[...new Set(configured.map(a => localDateTime(a.scheduled_at).date))].map(day => (
             <div key={day} className="space-y-2">
               <h2 className={`flex items-center gap-2 text-xl font-bold ${day === today() ? "text-destructive" : day > today() ? "text-success" : "text-muted-foreground"}`}>
                 <CalendarClock className="size-3.5" />
                 {dateBR(day)} {day === today() && <span className="text-xs">HOJE</span>}
               </h2>
               <div className="space-y-2">
-                {list.map((a: any) => (
+                {configured.filter(a => localDateTime(a.scheduled_at).date === day).map((a: any) => (
                   <div key={a.id} className="surface-panel flex flex-wrap items-start justify-between gap-3 p-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -201,7 +217,7 @@ function SchedulePage() {
                         </span>
                         <StatusPill label={STATUS[a.status]?.label ?? a.status} tone={STATUS[a.status]?.tone ?? ""} />
                       </div>
-                      <p className="text-sm font-semibold">{a.title}</p>
+                      <p className="text-sm font-semibold">{a.title}</p><CustomValues module="appointments" values={a.custom_values}/>
                       <p className="text-xs text-muted-foreground">
                         {a.clients?.name}
                         {a.equipment ? ` • ${a.equipment.type}` : ""}
@@ -222,7 +238,7 @@ function SchedulePage() {
                         const local = new Date(a.scheduled_at);
                         const pad = (n: number) => String(n).padStart(2, "0");
                         setSource(a.source);
-                        setEditingId(a.id);
+                        setEditingId(a.id); setCustomValues(a.custom_values ?? {});
                         setForm({ ...emptyForm, client_id: a.client_id ?? "", equipment_id: a.equipment_id ?? "", title: a.title, technician_name: a.technician_name ?? "", date: `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`, time: `${pad(local.getHours())}:${pad(local.getMinutes())}`, duration_minutes: String(a.duration_minutes), address: a.address ?? "", status: a.status, reported_problem: a.reported_problem ?? "", contact_name: a.contact_name ?? "", contact_phone: a.contact_phone ?? "", notes: a.notes ?? "" });
                         setOpen(true);
                       }}><Pencil className="size-4" />Editar</Button>
@@ -262,6 +278,7 @@ function SchedulePage() {
           ))}
         </div>
       )}
+      </>}</ConfiguredList>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl">
@@ -269,7 +286,7 @@ function SchedulePage() {
             <DialogTitle>{editingId ? "Editar agendamento" : "Novo agendamento"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Tabs value={source} onValueChange={(value) => { setSource(value === "guest_appointments" ? "guest_appointments" : "appointments"); setForm(emptyForm); }}>
+            <Tabs value={source} onValueChange={(value) => { setSource(value === "guest_appointments" ? "guest_appointments" : "appointments"); setForm(emptyForm); setCustomValues({}); }}>
               <TabsList>
                 <TabsTrigger value="appointments" disabled={Boolean(editingId)}>Cliente cadastrado</TabsTrigger>
                 <TabsTrigger value="guest_appointments" disabled={Boolean(editingId)}>Sem cadastro</TabsTrigger>
@@ -277,10 +294,10 @@ function SchedulePage() {
             </Tabs>
             <div className="grid gap-3 sm:grid-cols-2">
               {source === "guest_appointments" ? <>
-                <Field label="Nome *"><Input aria-label="Nome do contato" value={form.contact_name} onChange={(e) => set("contact_name", e.target.value)} /></Field>
-                <Field label="Telefone *"><Input aria-label="Telefone do contato" type="tel" value={form.contact_phone} onChange={(e) => set("contact_phone", e.target.value)} /></Field>
+                <Field label="Nome *" fieldKey="contact_name"><Input aria-label="Nome do contato" value={form.contact_name} onChange={(e) => set("contact_name", e.target.value)} /></Field>
+                <Field label="Telefone *" fieldKey="contact_phone"><Input aria-label="Telefone do contato" type="tel" value={form.contact_phone} onChange={(e) => set("contact_phone", e.target.value)} /></Field>
               </> : <>
-              <Field label="Cliente *">
+              <Field label="Cliente *" fieldKey="client_id">
                 <Select
                   value={form.client_id}
                   onValueChange={(v) => {
@@ -305,7 +322,7 @@ function SchedulePage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Equipamento">
+              <Field label="Equipamento" fieldKey="equipment_id">
                 <Select value={form.equipment_id ?? ""} onValueChange={(v) => set("equipment_id", v)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione" />
@@ -320,30 +337,30 @@ function SchedulePage() {
                 </Select>
               </Field>
               </>}
-              <Field label="Título">
+              <Field label="Título" fieldKey="title">
                 <Input value={form.title} maxLength={120} onChange={(e) => set("title", e.target.value)} />
               </Field>
-              <Field label="Técnico">
+              <Field label="Técnico" fieldKey="technician_name">
                 <Input
                   value={form.technician_name}
                   maxLength={120}
                   onChange={(e) => set("technician_name", e.target.value)}
                 />
               </Field>
-              <Field label="Data">
+              <Field label="Data" fieldKey="date">
                 <Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />
               </Field>
-              <Field label="Horário">
+              <Field label="Horário" fieldKey="time">
                 <Input type="time" value={form.time} onChange={(e) => set("time", e.target.value)} />
               </Field>
-              <Field label="Duração (minutos)">
+              <Field label="Duração (minutos)" fieldKey="duration_minutes">
                 <Input
                   inputMode="numeric"
                   value={form.duration_minutes}
                   onChange={(e) => set("duration_minutes", e.target.value)}
                 />
               </Field>
-              <Field label="Status">
+              <Field label="Status" fieldKey="status">
                 <Select value={form.status ?? ""} onValueChange={(v) => set("status", v)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -358,11 +375,11 @@ function SchedulePage() {
                 </Select>
               </Field>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2"><Field label="CEP"><CepInput value={form.cep} onChange={v => set("cep",v)} onAddress={v => setForm(f => ({ ...f, ...v, address: v.address || f.address, district: v.district || f.district }))}/></Field>{([['number','Número'],['district','Bairro'],['city','Cidade'],['state','UF'],['complement','Complemento']] as const).map(([key,label]) => <Field key={key} label={label}><Input aria-label={label} value={form[key]} onChange={e => set(key,e.target.value)}/></Field>)}</div>
-            <Field label="Endereço do atendimento">
+            <div className="grid gap-3 sm:grid-cols-2"><Field label="CEP" fieldKey="cep"><CepInput value={form.cep} onChange={v => set("cep",v)} onAddress={v => setForm(f => ({ ...f, ...v, address: v.address || f.address, district: v.district || f.district }))}/></Field>{([['number','Número'],['district','Bairro'],['city','Cidade'],['state','UF'],['complement','Complemento']] as const).map(([key,label]) => <Field key={key} label={label}><Input aria-label={label} value={form[key]} onChange={e => set(key,e.target.value)}/></Field>)}</div>
+            <Field label="Endereço do atendimento" fieldKey="address">
               <Input value={form.address} maxLength={200} onChange={(e) => set("address", e.target.value)} />
             </Field>
-            <Field label="Problema relatado">
+            <Field label="Problema relatado" fieldKey="reported_problem">
               <Textarea
                 aria-label="Problema relatado"
                 value={form.reported_problem}
@@ -372,15 +389,16 @@ function SchedulePage() {
                 onChange={(e) => set("reported_problem", e.target.value)}
               />
             </Field>
-            <Field label="Observações">
+            <Field label="Observações" fieldKey="notes">
               <Textarea value={form.notes} rows={2} maxLength={600} onChange={(e) => set("notes", e.target.value)} />
             </Field>
           </div>
+          <CustomFields module="appointments" values={customValues} onChange={setCustomValues}/>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => create.mutate()} disabled={create.isPending}>
+            <Button onClick={() => create.mutate()} disabled={create.isPending || !access.can("appointments", editingId ? "edit" : "create")}>
               {editingId ? "Salvar alterações" : "Agendar"}
             </Button>
           </DialogFooter>

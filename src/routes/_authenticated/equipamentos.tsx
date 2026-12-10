@@ -1,3 +1,6 @@
+import { ConfiguredList } from "@/components/configured-list";
+import { useModuleAccess, useModuleConfiguration } from "@/hooks/use-module-configuration";
+import { CustomFields, CustomValues } from "@/components/custom-fields";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,6 +66,10 @@ const schema = z.object({
 
 function EquipmentPage() {
   const qc = useQueryClient();
+  const access = useModuleAccess();
+  const { data: moduleConfiguration } = useModuleConfiguration("equipment");
+  const [customValues, setCustomValues] = useState<Record<string,string>>({});
+
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<typeof empty>(empty);
@@ -93,6 +100,7 @@ function EquipmentPage() {
         Object.entries(form).map(([k, v]) => [k, v === "" ? null : v]),
       );
       payload.photos = form.photos;
+      payload.custom_values = customValues;
       const { error } = editId
         ? await supabase.from("equipment").update(payload).eq("id", editId)
         : await supabase.from("equipment").insert(payload);
@@ -101,7 +109,7 @@ function EquipmentPage() {
     onSuccess: () => {
       toast.success(editId ? "Equipamento atualizado" : "Equipamento cadastrado");
       setOpen(false);
-      setForm(empty);
+      setForm(empty); setCustomValues({});
       setEditId(null);
       qc.invalidateQueries({ queryKey: ["equipment"] });
     },
@@ -126,9 +134,9 @@ function EquipmentPage() {
         title="Equipamentos"
         description="Ficha técnica de cada equipamento atendido, com fotos e histórico."
         actions={
-          <Button
+          <Button disabled={!access.can("equipment", "create")}
             onClick={() => {
-              setForm(empty);
+              setForm(empty); setCustomValues({});
               setEditId(null);
               setOpen(true);
             }}
@@ -150,11 +158,28 @@ function EquipmentPage() {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      <ConfiguredList module="equipment" records={filtered} actions={row => <><Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => {
+                    const { id, created_at, updated_at, clients, ...rest } = row;
+                    setForm({
+                      ...empty,
+                      ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ""])),
+                      photos: row.photos ?? [],
+                    } as typeof empty);
+                    setCustomValues(row.custom_values ?? {});
+                      setEditId(row.id);
+                    setOpen(true);
+                  }}
+                >
+                  <Pencil className="size-4" />
+                </Button><DeleteButton table="equipment" id={row.id} what="Registro" invalidate={["equipment"]}/></>}>{configured => <>
+      {configured.length === 0 ? (
         <EmptyState title="Nenhum equipamento cadastrado" description="Vincule equipamentos aos clientes para montar o histórico técnico." />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((e: any) => (
+          {configured.map((e: any) => (
             <div key={e.id} className="surface-panel space-y-2 p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -180,7 +205,8 @@ function EquipmentPage() {
                       ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ""])),
                       photos: e.photos ?? [],
                     } as typeof empty);
-                    setEditId(e.id);
+                    setCustomValues(e.custom_values ?? {});
+                      setEditId(e.id);
                     setOpen(true);
                   }}
                 >
@@ -195,7 +221,7 @@ function EquipmentPage() {
                 />
               </div>
               <div className="space-y-0.5 text-xs text-muted-foreground">
-                {e.serial_number && <p>Série: {e.serial_number}</p>}
+                <CustomValues module="equipment" values={e.custom_values}/>{e.serial_number && <p>Série: {e.serial_number}</p>}
                 {e.refrigerant && <p>Gás: {e.refrigerant} {e.refrigerant_amount ?? ""}</p>}
                 {e.install_location && <p>Local: {e.install_location}</p>}
                 {e.install_date && <p>Instalado em {dateBR(e.install_date)}</p>}
@@ -205,6 +231,7 @@ function EquipmentPage() {
           ))}
         </div>
       )}
+      </>}</ConfiguredList>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
@@ -213,7 +240,7 @@ function EquipmentPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Cliente *">
+              <Field label="Cliente *" fieldKey="client_id">
                 <Select value={form.client_id ?? ""} onValueChange={(v) => set("client_id", v)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione o cliente" />
@@ -227,7 +254,7 @@ function EquipmentPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Tipo de equipamento *">
+              <Field label="Tipo de equipamento *" fieldKey="type">
                 <Select value={form.type ?? ""} onValueChange={(v) => set("type", v)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -241,52 +268,52 @@ function EquipmentPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Marca">
+              <Field label="Marca" fieldKey="brand">
                 <Input value={form.brand} maxLength={80} onChange={(e) => set("brand", e.target.value)} />
               </Field>
-              <Field label="Modelo">
+              <Field label="Modelo" fieldKey="model">
                 <Input value={form.model} maxLength={80} onChange={(e) => set("model", e.target.value)} />
               </Field>
-              <Field label="Número de série">
+              <Field label="Número de série" fieldKey="serial_number">
                 <Input value={form.serial_number} maxLength={80} onChange={(e) => set("serial_number", e.target.value)} />
               </Field>
-              <Field label="Patrimônio / etiqueta">
+              <Field label="Patrimônio / etiqueta" fieldKey="asset_tag">
                 <Input value={form.asset_tag} maxLength={60} onChange={(e) => set("asset_tag", e.target.value)} />
               </Field>
-              <Field label="Capacidade">
+              <Field label="Capacidade" fieldKey="capacity">
                 <Input value={form.capacity} maxLength={60} onChange={(e) => set("capacity", e.target.value)} />
               </Field>
-              <Field label="Tensão">
+              <Field label="Tensão" fieldKey="voltage">
                 <Input value={form.voltage} maxLength={30} onChange={(e) => set("voltage", e.target.value)} />
               </Field>
-              <Field label="Gás refrigerante">
+              <Field label="Gás refrigerante" fieldKey="refrigerant">
                 <Input value={form.refrigerant} maxLength={40} onChange={(e) => set("refrigerant", e.target.value)} />
               </Field>
-              <Field label="Quantidade de gás">
+              <Field label="Quantidade de gás" fieldKey="refrigerant_amount">
                 <Input
                   value={form.refrigerant_amount}
                   maxLength={40}
                   onChange={(e) => set("refrigerant_amount", e.target.value)}
                 />
               </Field>
-              <Field label="Compressor">
+              <Field label="Compressor" fieldKey="compressor">
                 <Input value={form.compressor} maxLength={80} onChange={(e) => set("compressor", e.target.value)} />
               </Field>
-              <Field label="Local de instalação">
+              <Field label="Local de instalação" fieldKey="install_location">
                 <Input
                   value={form.install_location}
                   maxLength={120}
                   onChange={(e) => set("install_location", e.target.value)}
                 />
               </Field>
-              <Field label="Data de instalação">
+              <Field label="Data de instalação" fieldKey="install_date">
                 <Input type="date" value={form.install_date} onChange={(e) => set("install_date", e.target.value)} />
               </Field>
-              <Field label="Estado de conservação">
+              <Field label="Estado de conservação" fieldKey="condition">
                 <Input value={form.condition} maxLength={80} onChange={(e) => set("condition", e.target.value)} />
               </Field>
             </div>
-            <Field label="Observações técnicas">
+            <Field label="Observações técnicas" fieldKey="notes">
               <Textarea value={form.notes} rows={3} maxLength={1000} onChange={(e) => set("notes", e.target.value)} />
             </Field>
             <PhotoUpload
@@ -296,11 +323,12 @@ function EquipmentPage() {
               onChange={(p) => set("photos", p)}
             />
           </div>
+          <CustomFields module="equipment" values={customValues} onChange={setCustomValues}/>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button onClick={() => save.mutate()} disabled={save.isPending || !access.can("equipment", editId ? "edit" : "create")}>
               Salvar equipamento
             </Button>
           </DialogFooter>
